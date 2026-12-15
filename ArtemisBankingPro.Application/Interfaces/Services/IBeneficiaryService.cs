@@ -7,7 +7,7 @@ namespace ArtemisBankingPro.Application.Interfaces.Services
     public interface IBeneficiaryService
     {
         Task<BeneficiaryDto> AddBeneficiaryAsync(int clientId, CreateBeneficiaryDto dto);
-        Task RemoveBeneficiaryAsync(int id);
-        Task TransferToBeneficiaryAsync(ExpressTransactionDto dto);
+        Task RemoveBeneficiaryAsync(int id, int clientId);
+        Task TransferToBeneficiaryAsync(ExpressTransactionDto dto, int clientId);
     }
 }

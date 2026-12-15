@@ -79,7 +79,24 @@ namespace ArtemisBankingPro.WebApi.Controllers
 
             var command = new AssignCreditCardCommand { ClientId = request.ClientId, CreditLimit = request.CreditLimit, AdminId = adminId };
             var result = await _mediator.Send(command);
-            return CreatedAtAction(nameof(GetById), new { id = result.Id }, result);
+
+            // La API no debe retornar el CVC ni el número completo de la tarjeta.
+            var response = new CreditCardResponseDto
+            {
+                Id = result.Id,
+                MaskedCardNumber = result.MaskedCardNumber,
+                LastFourDigits = result.LastFourDigits,
+                ClientId = result.ClientId,
+                ClientFullName = result.ClientFullName,
+                CreditLimit = result.CreditLimit,
+                AvailableCredit = result.AvailableCredit,
+                CurrentDebt = result.CurrentDebt,
+                ExpirationDate = result.ExpirationDate,
+                Status = result.Status,
+                CreatedAt = result.CreatedAt,
+                EmailNotificationFailed = result.EmailNotificationFailed
+            };
+            return CreatedAtAction(nameof(GetById), new { id = response.Id }, response);
         }
 
         /// <summary>

@@ -1,6 +1,5 @@
 using ArtemisBankingPro.Application.DTOs;
 using ArtemisBankingPro.Application.Features.Users.Commands.ActivateUser;
-using ArtemisBankingPro.Application.Features.Users.Commands.CreateUser;
 using ArtemisBankingPro.Application.Interfaces.Repositories;
 using ArtemisBankingPro.Application.Interfaces.Services;
 using ArtemisBankingPro.Domain.Entities;
@@ -12,7 +11,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace ArtemisBankingPro.WebApi.Controllers
 {
     /// <summary>
-    /// Controlador para la autenticación, registro y activación de cuentas de usuario.
+    /// Controlador para la autenticación y activación de cuentas de usuario.
     /// </summary>
     [Route("api/[controller]")]
     [ApiController]
@@ -33,19 +32,6 @@ namespace ArtemisBankingPro.WebApi.Controllers
         {
             var result = await mediator.Send(new ArtemisBankingPro.Application.Features.Users.Commands.Login.LoginCommand { Username = request.Username, Password = request.Password });
             return Ok(new { Jwt = result.Token });
-        }
-
-        /// <summary>
-        /// Registra un nuevo usuario y envía correo de activación.
-        /// </summary>
-        [HttpPost("register")]
-        [AllowAnonymous]
-        [ProducesResponseType(StatusCodes.Status200OK)]
-        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
-        public async Task<IActionResult> Register([FromBody] CreateUserCommand command)
-        {
-            var userId = await mediator.Send(command);
-            return Ok(new { Message = "Usuario registrado exitosamente. Revise su correo para la activación.", UserId = userId });
         }
 
         /// <summary>

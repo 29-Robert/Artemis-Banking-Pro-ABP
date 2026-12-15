@@ -143,7 +143,7 @@ namespace ArtemisBankingPro.Tests.Services
                 .ThrowsAsync(new Exception("SMTP Down"));
 
             // Act
-            var act = async () => await _service.ExpressTransactionAsync(dto);
+            var act = async () => await _service.ExpressTransactionAsync(dto, 10);
 
             // Assert
             await act.Should().NotThrowAsync();
@@ -170,13 +170,37 @@ namespace ArtemisBankingPro.Tests.Services
             _mockAccountRepo.Setup(r => r.GetByAccountNumberAsync("10001")).ReturnsAsync(srcAcc);
 
             // Act
-            var act = async () => await _service.ExpressTransactionAsync(dto);
+            var act = async () => await _service.ExpressTransactionAsync(dto, 10);
 
             // Assert
             await act.Should().ThrowAsync<Exception>().WithMessage("La cuenta de origen se encuentra bloqueada.");
 
             _mockUnitOfWork.Verify(u => u.CommitAsync(), Times.Never);
             _mockUnitOfWork.Verify(u => u.RollbackAsync(), Times.Once);
+        }
+
+        [Fact]
+        public async Task ExpressTransactionAsync_ShouldFail_WhenSourceAccountBelongsToAnotherClient()
+        {
+            // Arrange: la cuenta origen pertenece al cliente 99, pero quien transfiere es el cliente 10
+            var dto = new ExpressTransactionDto
+            {
+                SourceAccountNumber = "99901",
+                DestinationAccountNumber = "20002",
+                Amount = 500m
+            };
+
+            var foreignAcc = new SavingsAccount { Id = 5, AccountNumber = "99901", Balance = 10000m, BlockedAmount = 0m, Status = AccountStatus.Activa, UserId = 99 };
+            _mockAccountRepo.Setup(r => r.GetByAccountNumberAsync("99901")).ReturnsAsync(foreignAcc);
+
+            // Act
+            var act = async () => await _service.ExpressTransactionAsync(dto, 10);
+
+            // Assert
+            await act.Should().ThrowAsync<Exception>().WithMessage("*no le pertenece*");
+            foreignAcc.Balance.Should().Be(10000m);
+            _mockAccountRepo.Verify(r => r.UpdateAsync(It.IsAny<SavingsAccount>()), Times.Never);
+            _mockUnitOfWork.Verify(u => u.CommitAsync(), Times.Never);
         }
     }
 }

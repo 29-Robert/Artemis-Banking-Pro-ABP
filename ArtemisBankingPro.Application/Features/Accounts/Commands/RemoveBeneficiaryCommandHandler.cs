@@ -9,7 +9,7 @@ namespace ArtemisBankingPro.Application.Features.Accounts.Commands
     {
         public async Task<Unit> Handle(RemoveBeneficiaryCommand request, CancellationToken cancellationToken)
         {
-            await beneficiaryService.RemoveBeneficiaryAsync(request.Id);
+            await beneficiaryService.RemoveBeneficiaryAsync(request.Id, request.ClientId);
             return Unit.Value;
         }
     }

@@ -32,7 +32,7 @@ namespace ArtemisBankingPro.Application.Services
             _userRepository = userRepository;
         }
 
-        public async Task ExpressTransactionAsync(ExpressTransactionDto dto)
+        public async Task ExpressTransactionAsync(ExpressTransactionDto dto, int clientId)
         {
             if (dto.Amount <= 0) throw new Exception("El monto a transferir debe ser mayor que cero.");
             if (dto.SourceAccountNumber == dto.DestinationAccountNumber) throw new Exception("La cuenta de origen y destino no pueden ser la misma.");
@@ -41,7 +41,7 @@ namespace ArtemisBankingPro.Application.Services
             try
             {
                 var srcAcc = await _accountRepository.GetByAccountNumberAsync(dto.SourceAccountNumber);
-                if (srcAcc == null) throw new Exception("La cuenta de origen no existe.");
+                if (srcAcc == null || srcAcc.UserId != clientId) throw new Exception("La cuenta de origen no existe o no le pertenece.");
                 if (srcAcc.Status == AccountStatus.Cancelada) throw new Exception("Operación denegada. La cuenta de origen se encuentra cancelada.");
                 if (srcAcc.IsBlocked) throw new Exception("La cuenta de origen se encuentra bloqueada.");
                 if (srcAcc.Balance - srcAcc.BlockedAmount < dto.Amount) throw new Exception("Fondos insuficientes en la cuenta de origen.");

@@ -49,6 +49,9 @@ namespace ArtemisBankingPro.Application.Features.Accounts.Commands
                 return await cashierService.ProcessThirdPartyTransferAsync(dto, request.CashierId.Value);
             }
 
+            if (!int.TryParse(request.ClientId, out var clientId))
+                throw new ArgumentException("El ID del cliente es requerido para realizar la transferencia.");
+
             var expressDto = new ExpressTransactionDto
             {
                 SourceAccountNumber = request.SourceAccountNumber,
@@ -58,11 +61,11 @@ namespace ArtemisBankingPro.Application.Features.Accounts.Commands
 
             if (request.IsBeneficiary)
             {
-                await beneficiaryService.TransferToBeneficiaryAsync(expressDto);
+                await beneficiaryService.TransferToBeneficiaryAsync(expressDto, clientId);
             }
             else
             {
-                await transactionService.ExpressTransactionAsync(expressDto);
+                await transactionService.ExpressTransactionAsync(expressDto, clientId);
             }
 
             return new TransactionResponseDto

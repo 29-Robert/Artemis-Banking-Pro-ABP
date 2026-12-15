@@ -75,5 +75,24 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
             _tokenRepositoryMock.Verify(r => r.UpdateAsync(token), Times.Once);
             _userRepositoryMock.Verify(r => r.SaveChangesAsync(), Times.Once);
         }
+
+        [Fact]
+        public async Task Handle_PasswordResetToken_DoesNotActivateUser()
+        {
+            // Arrange: un token de restablecimiento no debe servir para activar la cuenta
+            var token = new ConfirmationToken { Id = 2, Token = "reset", ExpirationDate = DateTime.UtcNow.AddHours(1), IsUsed = false, Type = TokenType.RestablecimientoContrasena, UserId = 10 };
+            var user = new User { Id = 10, IsActive = false };
+
+            _tokenRepositoryMock.Setup(r => r.GetAllAsync()).ReturnsAsync(new List<ConfirmationToken> { token });
+            _userRepositoryMock.Setup(r => r.GetByIdAsync(10)).ReturnsAsync(user);
+
+            var command = new ActivateUserCommand { Token = "reset" };
+
+            // Act & Assert
+            var ex = await Assert.ThrowsAsync<Exception>(() => _handler.Handle(command, CancellationToken.None));
+            Assert.Contains("inválido", ex.Message);
+            Assert.False(user.IsActive);
+            Assert.False(token.IsUsed);
+        }
     }
 }

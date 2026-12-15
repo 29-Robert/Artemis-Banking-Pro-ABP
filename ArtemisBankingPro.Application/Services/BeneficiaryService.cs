@@ -74,17 +74,17 @@ namespace ArtemisBankingPro.Application.Services
             };
         }
 
-        public async Task RemoveBeneficiaryAsync(int id)
+        public async Task RemoveBeneficiaryAsync(int id, int clientId)
         {
             var beneficiary = await _beneficiaryRepository.GetByIdAsync(id);
-            if (beneficiary == null)
+            if (beneficiary == null || beneficiary.ClientId != clientId)
                 throw new Exception("El beneficiario no existe.");
 
             await _beneficiaryRepository.DeleteAsync(beneficiary);
             await _beneficiaryRepository.SaveChangesAsync();
         }
 
-        public async Task TransferToBeneficiaryAsync(ExpressTransactionDto dto)
+        public async Task TransferToBeneficiaryAsync(ExpressTransactionDto dto, int clientId)
         {
             if (dto.Amount <= 0)
                 throw new Exception("El monto a transferir debe ser mayor que cero.");
@@ -92,12 +92,16 @@ namespace ArtemisBankingPro.Application.Services
             if (dto.SourceAccountNumber == dto.DestinationAccountNumber)
                 throw new Exception("La cuenta origen y destino no pueden ser la misma.");
 
+            var beneficiaries = await _beneficiaryRepository.GetByClientAsync(clientId);
+            if (!beneficiaries.Any(b => b.BeneficiaryAccountNumber == dto.DestinationAccountNumber))
+                throw new Exception("La cuenta de destino no está registrada como uno de sus beneficiarios.");
+
             await _unitOfWork.BeginTransactionAsync();
             try
             {
                 var srcAcc = await _accountRepository.GetByAccountNumberAsync(dto.SourceAccountNumber);
-                if (srcAcc == null)
-                    throw new Exception("La cuenta de origen no existe.");
+                if (srcAcc == null || srcAcc.UserId != clientId)
+                    throw new Exception("La cuenta de origen no existe o no le pertenece.");
 
                 if (srcAcc.Status == AccountStatus.Cancelada)
                     throw new Exception("La cuenta de origen se encuentra cancelada.");

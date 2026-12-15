@@ -11,7 +11,8 @@ namespace ArtemisBankingPro.Application.Features.Users.Commands.ActivateUser
         public async Task<bool> Handle(ActivateUserCommand request, CancellationToken cancellationToken)
         {
             var tokens = await tokenRepository.GetAllAsync();
-            var validToken = tokens.FirstOrDefault(t => t.Token == request.Token);
+            // Solo tokens de activación: un token de restablecimiento no debe poder activar la cuenta.
+            var validToken = tokens.FirstOrDefault(t => t.Token == request.Token && t.Type == ArtemisBankingPro.Domain.Enums.TokenType.Activacion);
 
             if (validToken == null)
                 throw new Exception("El token de activación es inválido o no existe.");
