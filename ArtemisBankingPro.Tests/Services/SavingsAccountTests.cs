@@ -115,7 +115,7 @@ namespace ArtemisBankingPro.Tests
             };
 
             // Act & Assert
-            var exception = await Assert.ThrowsAsync<Exception>(() => service.CreateSecondaryAccountAsync(dto));
+            var exception = await Assert.ThrowsAnyAsync<Exception>(() => service.CreateSecondaryAccountAsync(dto));
             Assert.Contains("El balance inicial no puede ser negativo", exception.Message);
         }
 
@@ -236,7 +236,7 @@ namespace ArtemisBankingPro.Tests
             Assert.True(updatedAcc.IsBlocked);
 
             // Verify a payment using this blocked account is rejected
-            var exception = await Assert.ThrowsAsync<Exception>(() =>
+            var exception = await Assert.ThrowsAnyAsync<Exception>(() =>
                 service.ProcessCreditCardPaymentOwnAccountAsync("300000001", "1234567812345678", 500.00m, "3")
             );
             Assert.Contains("bloqueada", exception.Message);
@@ -304,7 +304,7 @@ namespace ArtemisBankingPro.Tests
             db.CreditCards.Add(card);
             await db.SaveChangesAsync();
 
-            var exception = await Assert.ThrowsAsync<Exception>(() =>
+            var exception = await Assert.ThrowsAnyAsync<Exception>(() =>
                 service.ProcessCreditCardPaymentOwnAccountAsync("400000001", "4444555566667777", 1500.00m, "4")
             );
             Assert.Contains("Fondos insuficientes", exception.Message);
@@ -584,7 +584,7 @@ namespace ArtemisBankingPro.Tests
                 new Mock<IEmailService>().Object);
 
             // Act & Assert
-            var exception = await Assert.ThrowsAsync<Exception>(() =>
+            var exception = await Assert.ThrowsAnyAsync<Exception>(() =>
                 service.ProcessCreditCardPaymentOwnAccountAsync("800000001", "4444111122223333", 0.00m, "8"));
 
             Assert.Contains("El monto a pagar debe ser mayor que cero.", exception.Message);
@@ -604,7 +604,7 @@ namespace ArtemisBankingPro.Tests
                 new Mock<IEmailService>().Object);
 
             // Act & Assert
-            var exception = await Assert.ThrowsAsync<Exception>(() =>
+            var exception = await Assert.ThrowsAnyAsync<Exception>(() =>
                 service.ProcessCreditCardPaymentOwnAccountAsync("999999999", "4444111122223333", 100.00m, "8"));
 
             Assert.Contains("La cuenta de ahorro de origen no existe o no le pertenece.", exception.Message);
@@ -655,7 +655,7 @@ namespace ArtemisBankingPro.Tests
                 new Mock<IEmailService>().Object);
 
             // Act & Assert
-            var exception = await Assert.ThrowsAsync<Exception>(() =>
+            var exception = await Assert.ThrowsAnyAsync<Exception>(() =>
                 service.ProcessCreditCardPaymentOwnAccountAsync("900000001", "0000000000000000", 100.00m, "9"));
 
             Assert.Contains("La tarjeta de crédito no existe.", exception.Message);
@@ -720,7 +720,7 @@ namespace ArtemisBankingPro.Tests
                 new Mock<IEmailService>().Object);
 
             // Act & Assert
-            var exception = await Assert.ThrowsAsync<Exception>(() =>
+            var exception = await Assert.ThrowsAnyAsync<Exception>(() =>
                 service.ProcessCreditCardPaymentOwnAccountAsync("1000000001", "4444999988887777", 100.00m, "10"));
 
             Assert.Contains("La tarjeta de crédito se encuentra cancelada.", exception.Message);
@@ -785,7 +785,7 @@ namespace ArtemisBankingPro.Tests
                 new Mock<IEmailService>().Object);
 
             // Act & Assert
-            var exception = await Assert.ThrowsAsync<Exception>(() =>
+            var exception = await Assert.ThrowsAnyAsync<Exception>(() =>
                 service.ProcessCreditCardPaymentOwnAccountAsync("1100000001", "4444333322221111", 500.00m, "11"));
 
             Assert.Contains("No se permite sobrepagar la tarjeta", exception.Message);

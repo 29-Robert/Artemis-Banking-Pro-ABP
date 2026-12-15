@@ -1,3 +1,4 @@
+using ArtemisBankingPro.Application.Exceptions;
 using ArtemisBankingPro.Application.DTOs.Beneficiaries;
 using ArtemisBankingPro.Application.DTOs.Transactions;
 using ArtemisBankingPro.Application.Interfaces.Repositories;
@@ -40,19 +41,19 @@ namespace ArtemisBankingPro.Application.Services
         {
             var targetAccount = await _accountRepository.GetByAccountNumberAsync(dto.AccountNumber);
             if (targetAccount == null)
-                throw new Exception("La cuenta del beneficiario no existe.");
+                throw new BusinessException("La cuenta del beneficiario no existe.");
 
             if (targetAccount.Status == AccountStatus.Cancelada)
-                throw new Exception("La cuenta del beneficiario se encuentra cancelada.");
+                throw new BusinessException("La cuenta del beneficiario se encuentra cancelada.");
 
             if (targetAccount.UserId == clientId)
-                throw new Exception("No puedes agregarte a ti mismo como beneficiario.");
+                throw new BusinessException("No puedes agregarte a ti mismo como beneficiario.");
 
             var existing = await _beneficiaryRepository.GetByClientAsync(clientId);
             foreach (var b in existing)
             {
                 if (b.BeneficiaryAccountNumber == dto.AccountNumber)
-                    throw new Exception("Ya tienes a este beneficiario registrado.");
+                    throw new BusinessException("Ya tienes a este beneficiario registrado.");
             }
 
             var beneficiary = new Beneficiary
@@ -78,7 +79,7 @@ namespace ArtemisBankingPro.Application.Services
         {
             var beneficiary = await _beneficiaryRepository.GetByIdAsync(id);
             if (beneficiary == null || beneficiary.ClientId != clientId)
-                throw new Exception("El beneficiario no existe.");
+                throw new BusinessException("El beneficiario no existe.");
 
             await _beneficiaryRepository.DeleteAsync(beneficiary);
             await _beneficiaryRepository.SaveChangesAsync();
@@ -87,48 +88,48 @@ namespace ArtemisBankingPro.Application.Services
         public async Task TransferToBeneficiaryAsync(ExpressTransactionDto dto, int clientId)
         {
             if (dto.Amount <= 0)
-                throw new Exception("El monto a transferir debe ser mayor que cero.");
+                throw new BusinessException("El monto a transferir debe ser mayor que cero.");
 
             if (dto.SourceAccountNumber == dto.DestinationAccountNumber)
-                throw new Exception("La cuenta origen y destino no pueden ser la misma.");
+                throw new BusinessException("La cuenta origen y destino no pueden ser la misma.");
 
             var beneficiaries = await _beneficiaryRepository.GetByClientAsync(clientId);
             if (!beneficiaries.Any(b => b.BeneficiaryAccountNumber == dto.DestinationAccountNumber))
-                throw new Exception("La cuenta de destino no está registrada como uno de sus beneficiarios.");
+                throw new BusinessException("La cuenta de destino no está registrada como uno de sus beneficiarios.");
 
             await _unitOfWork.BeginTransactionAsync();
             try
             {
                 var srcAcc = await _accountRepository.GetByAccountNumberAsync(dto.SourceAccountNumber);
                 if (srcAcc == null || srcAcc.UserId != clientId)
-                    throw new Exception("La cuenta de origen no existe o no le pertenece.");
+                    throw new BusinessException("La cuenta de origen no existe o no le pertenece.");
 
                 if (srcAcc.Status == AccountStatus.Cancelada)
-                    throw new Exception("La cuenta de origen se encuentra cancelada.");
+                    throw new BusinessException("La cuenta de origen se encuentra cancelada.");
 
                 if (srcAcc.IsBlocked)
-                    throw new Exception("La cuenta de origen se encuentra bloqueada.");
+                    throw new BusinessException("La cuenta de origen se encuentra bloqueada.");
 
                 if (srcAcc.Balance - srcAcc.BlockedAmount < dto.Amount)
-                    throw new Exception("Fondos insuficientes en la cuenta de origen.");
+                    throw new BusinessException("Fondos insuficientes en la cuenta de origen.");
 
                 var srcUser = await _userRepository.GetByIdAsync(srcAcc.UserId);
                 if (srcUser == null || !srcUser.IsActive)
-                    throw new Exception("El usuario de la cuenta de origen no se encuentra activo.");
+                    throw new BusinessException("El usuario de la cuenta de origen no se encuentra activo.");
 
                 var tgtAcc = await _accountRepository.GetByAccountNumberAsync(dto.DestinationAccountNumber);
                 if (tgtAcc == null)
-                    throw new Exception("La cuenta de destino no existe.");
+                    throw new BusinessException("La cuenta de destino no existe.");
 
                 if (tgtAcc.Status == AccountStatus.Cancelada)
-                    throw new Exception("La cuenta de destino se encuentra cancelada.");
+                    throw new BusinessException("La cuenta de destino se encuentra cancelada.");
 
                 if (tgtAcc.IsBlocked)
-                    throw new Exception("La cuenta de destino se encuentra bloqueada.");
+                    throw new BusinessException("La cuenta de destino se encuentra bloqueada.");
 
                 var tgtUser = await _userRepository.GetByIdAsync(tgtAcc.UserId);
                 if (tgtUser == null || !tgtUser.IsActive)
-                    throw new Exception("El usuario de la cuenta de destino no se encuentra activo.");
+                    throw new BusinessException("El usuario de la cuenta de destino no se encuentra activo.");
 
                 srcAcc.Balance -= dto.Amount;
                 tgtAcc.Balance += dto.Amount;

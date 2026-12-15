@@ -1,3 +1,4 @@
+using ArtemisBankingPro.Application.Exceptions;
 using ArtemisBankingPro.Application.Interfaces.Services;
 using ArtemisBankingPro.Domain.Entities;
 using ArtemisBankingPro.Domain.Interfaces.Repositories;
@@ -11,7 +12,13 @@ namespace ArtemisBankingPro.Application.Features.Users.Commands.UpdateUser
     {
         public async Task Handle(UpdateUserCommand request, CancellationToken cancellationToken)
         {
-            var user = await userRepository.GetByIdAsync(request.Id) ?? throw new Exception("El usuario no fue encontrado.");
+            var user = await userRepository.GetByIdAsync(request.Id) ?? throw new KeyNotFoundException("El usuario no fue encontrado.");
+
+            // Usuario, correo y cédula deben seguir siendo únicos frente a los demás usuarios.
+            var others = (await userRepository.GetAllAsync()).Where(u => u.Id != user.Id);
+            if (others.Any(u => u.Username == request.Username || u.Email == request.Email || u.Cedula == request.Cedula))
+                throw new ConflictException("El usuario, correo o cédula ya pertenece a otro usuario.");
+
             user.FirstName = request.FirstName;
             user.LastName = request.LastName;
             user.Cedula = request.Cedula;

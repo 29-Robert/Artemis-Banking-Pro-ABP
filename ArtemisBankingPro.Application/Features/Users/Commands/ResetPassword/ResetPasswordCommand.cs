@@ -1,3 +1,4 @@
+using ArtemisBankingPro.Application.Exceptions;
 using ArtemisBankingPro.Domain.Entities;
 using ArtemisBankingPro.Domain.Enums;
 using ArtemisBankingPro.Domain.Interfaces.Repositories;
@@ -10,6 +11,7 @@ namespace ArtemisBankingPro.Application.Features.Users.Commands.ResetPassword
         public int? UserId { get; set; }
         public string Token { get; set; } = string.Empty;
         public string NewPassword { get; set; } = string.Empty;
+        public string ConfirmPassword { get; set; } = string.Empty;
     }
 
     public class ResetPasswordCommandHandler(
@@ -26,14 +28,14 @@ namespace ArtemisBankingPro.Application.Features.Users.Commands.ResetPassword
                 t.ExpirationDate > DateTime.UtcNow);
 
             if (validToken == null)
-                throw new Exception("El enlace de restablecimiento ha expirado o no es válido.");
+                throw new BusinessException("El enlace de restablecimiento ha expirado o no es válido.");
 
             if (request.UserId.HasValue && validToken.UserId != request.UserId.Value)
-                throw new Exception("El token no pertenece al usuario indicado.");
+                throw new BusinessException("El token no pertenece al usuario indicado.");
 
             var user = await userRepository.GetByIdAsync(validToken.UserId);
             if (user == null)
-                throw new Exception("Usuario no encontrado.");
+                throw new BusinessException("Usuario no encontrado.");
 
             user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
 

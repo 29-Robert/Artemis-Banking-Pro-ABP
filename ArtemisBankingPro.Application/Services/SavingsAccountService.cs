@@ -1,3 +1,4 @@
+using ArtemisBankingPro.Application.Exceptions;
 using ArtemisBankingPro.Application.DTOs.Account;
 using ArtemisBankingPro.Application.DTOs.Home;
 using ArtemisBankingPro.Application.DTOs.CreditCard;
@@ -42,22 +43,22 @@ namespace ArtemisBankingPro.Application.Services
         public async Task<SavingsAccountDetailDto> CreateSecondaryAccountAsync(CreateSecondaryAccountDto dto)
         {
             if (dto.InitialBalance < 0)
-                throw new Exception("El balance inicial no puede ser negativo.");
+                throw new BusinessException("El balance inicial no puede ser negativo.");
 
             var user = await _userRepository.GetByCedulaAsync(dto.ClientCedula);
 
             if (user == null)
-                throw new Exception("No existe un cliente registrado con esta cédula.");
+                throw new BusinessException("No existe un cliente registrado con esta cédula.");
 
             if (!user.IsActive)
-                throw new Exception("No se puede asignar una cuenta a un cliente inactivo.");
+                throw new BusinessException("No se puede asignar una cuenta a un cliente inactivo.");
 
             int userId = user.Id;
 
             var principalAccount = await _accountRepository.GetPrincipalByClientAsync(userId);
 
             if (principalAccount == null || principalAccount.Status != AccountStatus.Activa)
-                throw new Exception("El cliente debe tener una cuenta de ahorro principal activa antes de asignarle una cuenta secundaria.");
+                throw new BusinessException("El cliente debe tener una cuenta de ahorro principal activa antes de asignarle una cuenta secundaria.");
 
             string newAccountNumber;
             bool isUnique = false;
@@ -118,35 +119,35 @@ namespace ArtemisBankingPro.Application.Services
 
             if (accountToCancel == null)
             {
-                throw new Exception("La cuenta seleccionada no existe.");
+                throw new BusinessException("La cuenta seleccionada no existe.");
             }
 
             if (accountToCancel.Status == AccountStatus.Cancelada)
             {
-                throw new Exception("La cuenta seleccionada ya se encuentra cancelada.");
+                throw new BusinessException("La cuenta seleccionada ya se encuentra cancelada.");
             }
 
             if (accountToCancel.IsPrincipal || accountToCancel.Type == AccountType.Principal)
             {
-                throw new Exception("Las cuentas principales no pueden ser canceladas.");
+                throw new BusinessException("Las cuentas principales no pueden ser canceladas.");
             }
 
             var principalAccount = await _accountRepository.GetPrincipalByClientAsync(accountToCancel.UserId);
 
             if (principalAccount == null || principalAccount.Status != AccountStatus.Activa)
             {
-                throw new Exception("No es posible cancelar la cuenta porque el cliente no tiene una cuenta principal activa para recibir los fondos.");
+                throw new BusinessException("No es posible cancelar la cuenta porque el cliente no tiene una cuenta principal activa para recibir los fondos.");
             }
 
             if (principalAccount.IsBlocked)
             {
-                throw new Exception("No es posible cancelar la cuenta porque la cuenta principal del cliente se encuentra bloqueada.");
+                throw new BusinessException("No es posible cancelar la cuenta porque la cuenta principal del cliente se encuentra bloqueada.");
             }
 
             var user = await _userRepository.GetByIdAsync(accountToCancel.UserId);
             if (user == null || !user.IsActive)
             {
-                throw new Exception("El usuario de la cuenta no se encuentra activo.");
+                throw new BusinessException("El usuario de la cuenta no se encuentra activo.");
             }
 
             if (accountToCancel.Balance > 0 )
@@ -212,7 +213,7 @@ namespace ArtemisBankingPro.Application.Services
         {
             int idCliente = int.Parse(clientId);
             var user = await _userRepository.GetByIdAsync(idCliente);
-            if (user == null) throw new Exception("Cliente no encontrado.");
+            if (user == null) throw new BusinessException("Cliente no encontrado.");
 
             var allAccounts = await _accountRepository.GetAllAsync();
             var clientAccounts = allAccounts
@@ -269,7 +270,7 @@ namespace ArtemisBankingPro.Application.Services
             var mainAccount = await _accountRepository.GetPrincipalByClientAsync(cId);
             if (mainAccount == null)
             {
-                throw new Exception("El cliente no tiene una cuenta principal activa.");
+                throw new BusinessException("El cliente no tiene una cuenta principal activa.");
             }
             mainAccount.Balance += amount;
             await _accountRepository.UpdateAsync(mainAccount);
@@ -290,34 +291,34 @@ namespace ArtemisBankingPro.Application.Services
 
         public async Task ProcessCreditCardPaymentOwnAccountAsync(string sourceAccountNumber, string cardNumber, decimal amount, string clientId)
         {
-            if (amount <= 0) throw new Exception("El monto a pagar debe ser mayor que cero.");
+            if (amount <= 0) throw new BusinessException("El monto a pagar debe ser mayor que cero.");
 
             var account = await _accountRepository.GetByAccountNumberAsync(sourceAccountNumber);
             if (account == null || account.UserId != int.Parse(clientId))
-                throw new Exception("La cuenta de ahorro de origen no existe o no le pertenece.");
+                throw new BusinessException("La cuenta de ahorro de origen no existe o no le pertenece.");
 
             if (account.Status == AccountStatus.Cancelada)
-                throw new Exception("La cuenta seleccionada está cancelada.");
+                throw new BusinessException("La cuenta seleccionada está cancelada.");
 
             if (account.IsBlocked)
-                throw new Exception("La cuenta de ahorros seleccionada se encuentra bloqueada.");
+                throw new BusinessException("La cuenta de ahorros seleccionada se encuentra bloqueada.");
 
             if (account.Balance - account.BlockedAmount < amount)
-                throw new Exception("Fondos insuficientes en la cuenta de ahorro.");
+                throw new BusinessException("Fondos insuficientes en la cuenta de ahorro.");
 
             var user = await _userRepository.GetByIdAsync(account.UserId);
             if (user == null || !user.IsActive)
-                throw new Exception("El usuario de la cuenta no se encuentra activo.");
+                throw new BusinessException("El usuario de la cuenta no se encuentra activo.");
 
             var card = await _creditCardRepository.GetByCardNumberAsync(cardNumber);
             if (card == null)
-                throw new Exception("La tarjeta de crédito no existe.");
+                throw new BusinessException("La tarjeta de crédito no existe.");
 
             if (card.Status == "Cancelada")
-                throw new Exception("La tarjeta de crédito se encuentra cancelada.");
+                throw new BusinessException("La tarjeta de crédito se encuentra cancelada.");
 
             if (amount > card.CurrentDebt)
-                throw new Exception("No se permite sobrepagar la tarjeta. El monto máximo a pagar es de RD$ " + card.CurrentDebt.ToString("N2"));
+                throw new BusinessException("No se permite sobrepagar la tarjeta. El monto máximo a pagar es de RD$ " + card.CurrentDebt.ToString("N2"));
 
             card.CurrentDebt -= amount;
             account.Balance -= amount;
@@ -352,31 +353,31 @@ namespace ArtemisBankingPro.Application.Services
 
         public async Task ProcessLoanPaymentOwnAccountAsync(string sourceAccountNumber, string loanNumber, decimal amount, string clientId)
         {
-            if (amount <= 0) throw new Exception("El monto a pagar debe ser mayor que cero.");
+            if (amount <= 0) throw new BusinessException("El monto a pagar debe ser mayor que cero.");
 
             var account = await _accountRepository.GetByAccountNumberAsync(sourceAccountNumber);
             if (account == null || account.UserId != int.Parse(clientId))
-                throw new Exception("La cuenta de ahorro de origen no existe o no le pertenece.");
+                throw new BusinessException("La cuenta de ahorro de origen no existe o no le pertenece.");
 
             if (account.Status == AccountStatus.Cancelada)
-                throw new Exception("La cuenta seleccionada está cancelada.");
+                throw new BusinessException("La cuenta seleccionada está cancelada.");
 
             if (account.IsBlocked)
-                throw new Exception("La cuenta de ahorros seleccionada se encuentra bloqueada.");
+                throw new BusinessException("La cuenta de ahorros seleccionada se encuentra bloqueada.");
 
             if (account.Balance - account.BlockedAmount < amount)
-                throw new Exception("Fondos insuficientes en la cuenta de ahorro.");
+                throw new BusinessException("Fondos insuficientes en la cuenta de ahorro.");
 
             var user = await _userRepository.GetByIdAsync(account.UserId);
             if (user == null || !user.IsActive)
-                throw new Exception("El usuario de la cuenta no se encuentra activo.");
+                throw new BusinessException("El usuario de la cuenta no se encuentra activo.");
 
             var loan = await _loanRepository.GetByLoanNumberAsync(loanNumber);
             if (loan == null)
-                throw new Exception("El préstamo no existe.");
+                throw new BusinessException("El préstamo no existe.");
 
             if (loan.Status == "Cancelado" || loan.Status == "Pagado")
-                throw new Exception("El préstamo ya se encuentra cancelado o pagado.");
+                throw new BusinessException("El préstamo ya se encuentra cancelado o pagado.");
 
             decimal remainingPayment = amount;
             var pendingInstallments = loan.Installments
@@ -438,35 +439,35 @@ namespace ArtemisBankingPro.Application.Services
 
         public async Task ProcessCashAdvanceAsync(string sourceAccountNumber, string cardNumber, decimal amount, string clientId)
         {
-            if (amount <= 0) throw new Exception("El monto del avance debe ser mayor que cero.");
+            if (amount <= 0) throw new BusinessException("El monto del avance debe ser mayor que cero.");
 
             var account = await _accountRepository.GetByAccountNumberAsync(sourceAccountNumber);
             if (account == null || account.UserId != int.Parse(clientId))
-                throw new Exception("La cuenta de ahorro de destino no existe o no le pertenece.");
+                throw new BusinessException("La cuenta de ahorro de destino no existe o no le pertenece.");
 
             if (account.Status == AccountStatus.Cancelada)
-                throw new Exception("La cuenta seleccionada está cancelada.");
+                throw new BusinessException("La cuenta seleccionada está cancelada.");
 
             if (account.IsBlocked)
-                throw new Exception("La cuenta de ahorros seleccionada se encuentra bloqueada.");
+                throw new BusinessException("La cuenta de ahorros seleccionada se encuentra bloqueada.");
 
             var user = await _userRepository.GetByIdAsync(account.UserId);
             if (user == null || !user.IsActive)
-                throw new Exception("El usuario de la cuenta no se encuentra activo.");
+                throw new BusinessException("El usuario de la cuenta no se encuentra activo.");
 
             var card = await _creditCardRepository.GetByCardNumberAsync(cardNumber);
             if (card == null)
-                throw new Exception("La tarjeta de crédito no existe.");
+                throw new BusinessException("La tarjeta de crédito no existe.");
 
             if (card.Status == "Cancelada")
-                throw new Exception("La tarjeta de crédito se encuentra cancelada.");
+                throw new BusinessException("La tarjeta de crédito se encuentra cancelada.");
 
             decimal interest = amount * 0.0625m;
             decimal totalCharge = amount + interest;
 
             decimal availableCredit = card.CreditLimit - card.CurrentDebt;
             if (availableCredit < totalCharge)
-                throw new Exception($"Crédito disponible insuficiente. Requiere RD$ {totalCharge:N2} (Avance: RD$ {amount:N2} + Interés 6.25%: RD$ {interest:N2}), pero solo dispone de RD$ {availableCredit:N2}");
+                throw new BusinessException($"Crédito disponible insuficiente. Requiere RD$ {totalCharge:N2} (Avance: RD$ {amount:N2} + Interés 6.25%: RD$ {interest:N2}), pero solo dispone de RD$ {availableCredit:N2}");
 
             card.CurrentDebt += totalCharge;
             account.Balance += amount;
@@ -503,7 +504,7 @@ namespace ArtemisBankingPro.Application.Services
         public async Task BlockAccountAsync(string accountNumber)
         {
             var account = await _accountRepository.GetByAccountNumberAsync(accountNumber);
-            if (account == null) throw new Exception("La cuenta no existe.");
+            if (account == null) throw new BusinessException("La cuenta no existe.");
             account.IsBlocked = true;
             await _accountRepository.UpdateAsync(account);
             await _accountRepository.SaveChangesAsync();
@@ -512,7 +513,7 @@ namespace ArtemisBankingPro.Application.Services
         public async Task UnblockAccountAsync(string accountNumber)
         {
             var account = await _accountRepository.GetByAccountNumberAsync(accountNumber);
-            if (account == null) throw new Exception("La cuenta no existe.");
+            if (account == null) throw new BusinessException("La cuenta no existe.");
             account.IsBlocked = false;
             await _accountRepository.UpdateAsync(account);
             await _accountRepository.SaveChangesAsync();
@@ -520,9 +521,9 @@ namespace ArtemisBankingPro.Application.Services
 
         public async Task SetBlockedAmountAsync(string accountNumber, decimal amount)
         {
-            if (amount < 0) throw new Exception("El monto a retener no puede ser negativo.");
+            if (amount < 0) throw new BusinessException("El monto a retener no puede ser negativo.");
             var account = await _accountRepository.GetByAccountNumberAsync(accountNumber);
-            if (account == null) throw new Exception("La cuenta no existe.");
+            if (account == null) throw new BusinessException("La cuenta no existe.");
             account.BlockedAmount = amount;
             await _accountRepository.UpdateAsync(account);
             await _accountRepository.SaveChangesAsync();
@@ -531,14 +532,14 @@ namespace ArtemisBankingPro.Application.Services
         public async Task CreditToMainAsync(string clientId, decimal amount)
         {
             if (amount < 0)
-                throw new Exception("El monto a acreditar debe ser mayor que cero.");
+                throw new BusinessException("El monto a acreditar debe ser mayor que cero.");
             
 
             int userId = int.Parse(clientId);
             var principalAccount = await _accountRepository.GetPrincipalByClientAsync(userId);
 
             if (principalAccount == null || principalAccount.Status != AccountStatus.Activa)
-                throw new Exception("El cliente no tiene una cuenta principal activa.");
+                throw new BusinessException("El cliente no tiene una cuenta principal activa.");
 
             principalAccount.Balance += amount;
             await _accountRepository.UpdateAsync(principalAccount);

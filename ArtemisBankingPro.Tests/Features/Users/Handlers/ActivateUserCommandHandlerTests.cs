@@ -36,7 +36,7 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
             var command = new ActivateUserCommand { Token = "invalid-token" };
 
             // Act & Assert
-            var ex = await Assert.ThrowsAsync<Exception>(() => _handler.Handle(command, CancellationToken.None));
+            var ex = await Assert.ThrowsAnyAsync<Exception>(() => _handler.Handle(command, CancellationToken.None));
             Assert.Contains("inválido", ex.Message);
         }
 
@@ -49,7 +49,7 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
             var command = new ActivateUserCommand { Token = "expired" };
 
             // Act & Assert
-            var ex = await Assert.ThrowsAsync<Exception>(() => _handler.Handle(command, CancellationToken.None));
+            var ex = await Assert.ThrowsAnyAsync<Exception>(() => _handler.Handle(command, CancellationToken.None));
             Assert.Contains("expirado", ex.Message);
         }
 
@@ -89,7 +89,7 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
             var command = new ActivateUserCommand { Token = "reset" };
 
             // Act & Assert
-            var ex = await Assert.ThrowsAsync<Exception>(() => _handler.Handle(command, CancellationToken.None));
+            var ex = await Assert.ThrowsAnyAsync<Exception>(() => _handler.Handle(command, CancellationToken.None));
             Assert.Contains("inválido", ex.Message);
             Assert.False(user.IsActive);
             Assert.False(token.IsUsed);

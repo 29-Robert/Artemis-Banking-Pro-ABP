@@ -1,3 +1,4 @@
+using ArtemisBankingPro.Application.Exceptions;
 using ArtemisBankingPro.Application.Interfaces.Services;
 using ArtemisBankingPro.Domain.Entities;
 using ArtemisBankingPro.Domain.Enums;
@@ -30,7 +31,7 @@ namespace ArtemisBankingPro.Application.Features.Users.Commands.CreateUser
             var users = await userRepository.GetAllAsync();
             if (users.Any(u => u.Username == request.Username || u.Email == request.Email || u.Cedula == request.Cedula))
             {
-                throw new Exception("Ya existe un usuario con ese nombre de usuario, correo o cédula.");
+                throw new ConflictException("Ya existe un usuario con ese nombre de usuario, correo o cédula.");
             }
 
             if (request.RoleId == (int)ArtemisBankingPro.Domain.Enums.Roles.Comercio && request.CommerceId.HasValue)
@@ -44,7 +45,7 @@ namespace ArtemisBankingPro.Application.Features.Users.Commands.CreateUser
                 var commerceHasUser = users.Any(u => u.RoleId == (int)ArtemisBankingPro.Domain.Enums.Roles.Comercio && u.CommerceId == request.CommerceId.Value);
                 if (commerceHasUser)
                 {
-                    throw new Exception("El comercio seleccionado ya tiene un usuario asociado. Solo se permite un usuario por comercio.");
+                    throw new ConflictException("El comercio seleccionado ya tiene un usuario asociado. Solo se permite un usuario por comercio.");
                 }
             }
 
@@ -61,7 +62,7 @@ namespace ArtemisBankingPro.Application.Features.Users.Commands.CreateUser
                 var account = new SavingsAccount
                 {
                     UserId = newUser.Id,
-                    AccountNumber = new Random().Next(100000000, 999999999).ToString(),
+                    AccountNumber = await GenerateUniqueAccountNumberAsync(),
                     Balance = request.InitialAmount,
                     IsPrincipal = true
                 };
@@ -120,6 +121,23 @@ namespace ArtemisBankingPro.Application.Features.Users.Commands.CreateUser
             }
 
             return newUser.Id;
+        }
+
+        // Número de cuenta de 9 dígitos que no exista ya en el sistema.
+        private async Task<string> GenerateUniqueAccountNumberAsync()
+        {
+            var existing = (await accountRepository.GetAllAsync() ?? Enumerable.Empty<SavingsAccount>())
+                .Select(a => a.AccountNumber)
+                .ToHashSet();
+
+            for (var attempt = 0; attempt < 50; attempt++)
+            {
+                var number = System.Security.Cryptography.RandomNumberGenerator.GetInt32(100_000_000, 1_000_000_000).ToString();
+                if (!existing.Contains(number))
+                    return number;
+            }
+
+            throw new ConflictException("No fue posible generar un número de cuenta único. Intente nuevamente.");
         }
     }
 }

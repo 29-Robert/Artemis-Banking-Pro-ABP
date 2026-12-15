@@ -1,3 +1,4 @@
+using ArtemisBankingPro.Application.Exceptions;
 using ArtemisBankingPro.Application.Interfaces.Services;
 using ArtemisBankingPro.Domain.Entities;
 using ArtemisBankingPro.Domain.Enums;
@@ -10,6 +11,11 @@ namespace ArtemisBankingPro.Application.Features.Users.Commands.ForgotPassword
     {
         public string Username { get; set; } = string.Empty;
         public string? ResetUrlFormat { get; set; }
+
+        /// <summary>
+        /// true cuando la solicitud viene de la Web API (roles permitidos: Administrador y Comercio).
+        /// </summary>
+        public bool FromApi { get; set; }
     }
 
     public class ForgotPasswordCommandHandler(
@@ -23,13 +29,22 @@ namespace ArtemisBankingPro.Application.Features.Users.Commands.ForgotPassword
             var user = users.FirstOrDefault(u => u.Username == request.Username);
 
             if (user == null)
-                throw new Exception("No existe un usuario registrado con este nombre de usuario.");
+                throw new BusinessException("No existe un usuario registrado con este nombre de usuario.");
 
             if (string.IsNullOrEmpty(user.Email))
-                throw new Exception("Este usuario no tiene un correo electr�nico registrado. No es posible enviar la solicitud de restablecimiento.");
+                throw new BusinessException("Este usuario no tiene un correo electrónico registrado. No es posible enviar la solicitud de restablecimiento.");
 
-            if (user.RoleId == (int)ArtemisBankingPro.Domain.Enums.Roles.Comercio)
-                throw new Exception("Este usuario no tiene permisos para acceder a la aplicaci�n web.");
+            var isComercio = user.RoleId == (int)Roles.Comercio;
+            if (request.FromApi)
+            {
+                // La API solo la usan Administrador y Comercio.
+                if (user.RoleId != (int)Roles.Administrador && !isComercio)
+                    throw new BusinessException("Este usuario no tiene permisos para utilizar la API.");
+            }
+            else if (isComercio)
+            {
+                throw new BusinessException("Este usuario no tiene permisos para acceder a la aplicación web.");
+            }
 
             user.IsActive = false;
 

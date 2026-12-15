@@ -31,9 +31,9 @@ namespace ArtemisBankingPro.Application.Features.Users.Commands.Login
                 throw new UnauthorizedAccessException("Su cuenta se encuentra inactiva. Debe activar su cuenta antes de iniciar sesión.");
             }
 
-            if (user.RoleId != 1 && user.RoleId != 4)
+            if (user.RoleId != (int)ArtemisBankingPro.Domain.Enums.Roles.Administrador && user.RoleId != (int)ArtemisBankingPro.Domain.Enums.Roles.Comercio)
             {
-                throw new UnauthorizedAccessException("Acceso denegado. No tiene permisos para utilizar este recurso.");
+                throw new ArtemisBankingPro.Application.Exceptions.ForbiddenAccessException("Acceso denegado. No tiene permisos para utilizar este recurso.");
             }
 
             var token = jwtService.GenerateToken(user);

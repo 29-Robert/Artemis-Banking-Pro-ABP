@@ -31,6 +31,24 @@ namespace ArtemisBankingPro.WebApi.Middlewares
                     Title = "No autorizado",
                     Detail = exception.Message
                 },
+                ForbiddenAccessException => new ProblemDetails
+                {
+                    Status = StatusCodes.Status403Forbidden,
+                    Title = "Acceso denegado",
+                    Detail = exception.Message
+                },
+                ConflictException => new ProblemDetails
+                {
+                    Status = StatusCodes.Status409Conflict,
+                    Title = "Conflicto",
+                    Detail = exception.Message
+                },
+                BusinessException => new ProblemDetails
+                {
+                    Status = StatusCodes.Status400BadRequest,
+                    Title = "Error de negocio",
+                    Detail = exception.Message
+                },
                 KeyNotFoundException => new ProblemDetails
                 {
                     Status = StatusCodes.Status404NotFound,
