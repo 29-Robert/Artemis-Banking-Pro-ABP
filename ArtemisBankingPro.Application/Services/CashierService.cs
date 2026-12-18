@@ -1,3 +1,4 @@
+using ArtemisBankingPro.Application.Common;
 using ArtemisBankingPro.Application.DTOs.Cashier;
 using ArtemisBankingPro.Application.Extensions;
 using ArtemisBankingPro.Application.Interfaces.Repositories;
@@ -689,8 +690,8 @@ namespace ArtemisBankingPro.Application.Services
 
         public async Task<CajeroHomeIndicatorsResponseDto> GetHomeIndicatorsAsync(int cashierId)
         {
-            var today = DateTime.UtcNow.Date;
-            var todaysTransactions = await _transactionRepository.GetByPerformedUserAndDateAsync(cashierId, today);
+            var (todayStartUtc, todayEndUtc) = BankClock.TodayUtcRange();
+            var todaysTransactions = await _transactionRepository.GetByPerformedUserAndDateRangeAsync(cashierId, todayStartUtc, todayEndUtc);
             var approvedTransactions = todaysTransactions
                 .Where(t => t.Status == TransactionStatus.Aprobada)
                 .ToList();

@@ -1,3 +1,4 @@
+using ArtemisBankingPro.Domain.Enums;
 using ArtemisBankingPro.Application.Common;
 using ArtemisBankingPro.Application.DTOs.CreditCard;
 using ArtemisBankingPro.Application.Features.CreditCard.Commands;
@@ -16,7 +17,7 @@ namespace ArtemisBankingPro.WebApi.Controllers
     /// </summary>
     [ApiController]
     [Route("api/credit-card")]
-    [Authorize(Roles = "Administrador")]
+    [Authorize(Roles = nameof(Roles.Administrador))]
     [Consumes("application/json")]
     [Produces("application/json")]
     public class CreditCardController : ControllerBase

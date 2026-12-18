@@ -109,14 +109,14 @@ namespace ArtemisBankingPro.Tests.Repositories
         }
 
         [Fact]
-        public async Task GetByPerformedUserAndDate_OnlyThatCashierAndDay()
+        public async Task GetByPerformedUserAndDateRange_OnlyThatCashierInsideTheRange()
         {
             var a = await NewAccountAsync("710000006");
             var day = new DateTime(2026, 3, 10, 15, 0, 0, DateTimeKind.Utc);
             var txs = new[]
             {
                 (Tx(a, 1, day, cashierId: 2), day),
-                (Tx(a, 2, day, cashierId: 2), day.AddHours(5)),   // mismo día
+                (Tx(a, 2, day, cashierId: 2), day.AddHours(10)),  // 11/03 01:00 UTC = 10/03 9 p. m. en RD
                 (Tx(a, 3, day, cashierId: 2), day.AddDays(1)),    // otro día
                 (Tx(a, 4, day, cashierId: 1), day)                // otro usuario
             };
@@ -124,7 +124,9 @@ namespace ArtemisBankingPro.Tests.Repositories
             await DbContext.SaveChangesAsync();
             foreach (var (tx, date) in txs) await SetCreatedAtAsync(tx, date);
 
-            var result = await new TransactionRepository(DbContext).GetByPerformedUserAndDateAsync(2, day);
+            // Rango [10/03 04:00 UTC, 11/03 04:00 UTC): el día 10 en República Dominicana.
+            var from = new DateTime(2026, 3, 10, 4, 0, 0, DateTimeKind.Utc);
+            var result = await new TransactionRepository(DbContext).GetByPerformedUserAndDateRangeAsync(2, from, from.AddDays(1));
 
             Assert.Equal(new[] { 1m, 2m }, result.Select(t => t.Amount).OrderBy(x => x));
         }

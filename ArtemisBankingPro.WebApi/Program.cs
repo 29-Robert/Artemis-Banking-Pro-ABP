@@ -1,14 +1,9 @@
 using ArtemisBankingPro.Infrastructure.Logging;
 using ArtemisBankingPro.Application;
-using ArtemisBankingPro.Application.Interfaces.Repositories;
 using ArtemisBankingPro.Application.Interfaces.Services;
-using ArtemisBankingPro.Application.Services;
-using ArtemisBankingPro.Domain.Interfaces.Repositories;
 using ArtemisBankingPro.Infrastructure;
-using ArtemisBankingPro.Persistence.Contexts;
-using ArtemisBankingPro.Persistence.Repositories;
+using ArtemisBankingPro.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using Serilog;
@@ -25,41 +20,9 @@ builder.Host.UseSerilog((context, configuration) => configuration
     .WriteTo.File("Logs/artemis_log-.txt", rollingInterval: RollingInterval.Day,
         outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] [{CorrelationId}] {UserName} ({Role}) {Endpoint} - {Message:lj}{NewLine}{Exception}"));
 
-builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
-
+builder.Services.AddPersistenceLayer(builder.Configuration);
 builder.Services.AddApplicationLayer();
 builder.Services.AddInfrastructureLayer(builder.Configuration);
-
-// Repositorios genéricos y servicios genéricos
-builder.Services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>));
-builder.Services.AddScoped(typeof(IGenericService<>), typeof(GenericService<>));
-
-// Repositorios específicos (Domain)
-builder.Services.AddScoped<ILoanRepository, LoanRepository>();
-builder.Services.AddScoped<ICreditCardRepository, CreditCardRepository>();
-builder.Services.AddScoped<ILoanInstallmentRepository, LoanInstallmentRepository>();
-builder.Services.AddScoped<ICreditCardConsumptionRepository, CreditCardConsumptionRepository>();
-builder.Services.AddScoped<IBeneficiaryRepository, BeneficiaryRepository>();
-builder.Services.AddScoped<ICommerceRepository, CommerceRepository>();
-builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
-
-// Repositorios específicos (Application)
-builder.Services.AddScoped<IUserRepository, UserRepository>();
-builder.Services.AddScoped<ISavingsAccountRepository, SavingsAccountRepository>();
-builder.Services.AddScoped<ITransactionRepository, TransactionRepository>();
-builder.Services.AddScoped<ICommerceRepository, CommerceRepository>();
-builder.Services.AddScoped<IBeneficiaryRepository, BeneficiaryRepository>();
-
-// Servicios de negocio
-builder.Services.AddScoped<ISavingsAccountService, SavingsAccountService>();
-builder.Services.AddScoped<ILoanService, LoanService>();
-builder.Services.AddScoped<ICreditCardService, CreditCardService>();
-builder.Services.AddScoped<ICommerceService, CommerceService>();
-builder.Services.AddScoped<ICashierService, CashierService>();
-builder.Services.AddScoped<IBeneficiaryService, BeneficiaryService>();
-builder.Services.AddScoped<IPaymentService, PaymentService>();
-builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 
 // Servicios de infraestructura
 builder.Services.AddHttpContextAccessor();

@@ -71,11 +71,11 @@ namespace ArtemisBankingPro.WebApp.Controllers
 
             await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal);
 
-            return user.RoleId switch
+            return (Roles)user.RoleId switch
             {
-                1 => RedirectToAction("Index", "Admin"),
-                2 => RedirectToAction("Index", "Cashier"),
-                3 => RedirectToAction("Index", "Client"),
+                Roles.Administrador => RedirectToAction("Index", "Admin"),
+                Roles.Cajero => RedirectToAction("Index", "Cashier"),
+                Roles.Cliente => RedirectToAction("Index", "Client"),
                 _ => RedirectToAction("Index", "Home")
             };
         }
@@ -219,14 +219,8 @@ namespace ArtemisBankingPro.WebApp.Controllers
 
         private static string ObtenerNombreDeRol(int roleId)
         {
-            return roleId switch
-            {
-                1 => "Administrador",
-                2 => "Cajero",
-                3 => "Cliente",
-                4 => "Comercio",
-                _ => "Usuario"
-            };
+            // El nombre del rol es el del enum: es el mismo que usan los [Authorize(Roles = ...)].
+            return Enum.IsDefined(typeof(Roles), roleId) ? ((Roles)roleId).ToString() : "Usuario";
         }
     }
 }

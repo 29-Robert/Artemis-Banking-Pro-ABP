@@ -26,15 +26,11 @@ namespace ArtemisBankingPro.Application.Features.Users.Queries.GetAllUsers
 
             if (!string.IsNullOrEmpty(request.RoleFilter))
             {
-                var roleId = request.RoleFilter switch
+                // Los comercios tienen su propio listado; cualquier otro valor se ignora.
+                if (Enum.TryParse<ArtemisBankingPro.Domain.Enums.Roles>(request.RoleFilter, out var role)
+                    && role != ArtemisBankingPro.Domain.Enums.Roles.Comercio)
                 {
-                    "Administrador" => 1,
-                    "Cajero" => 2,
-                    "Cliente" => 3,
-                    _ => 0
-                };
-                if (roleId > 0)
-                {
+                    var roleId = (int)role;
                     query = query.Where(u => u.RoleId == roleId);
                 }
             }

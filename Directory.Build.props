@@ -1,5 +1,12 @@
 <Project>
   <PropertyGroup>
-    <NoWarn>$(NoWarn);CS8600;CS8602;CS8618;CS8620;CS8632;CS0162;CS0168;CS8019</NoWarn>
+    <!--
+      Los proyectos tienen <Nullable>disable</Nullable>, pero el código usa anotaciones "string?" para
+      documentar qué valores pueden faltar: el compilador las marca con CS8632, que solo se suprime aquí.
+      Activar Nullable no es un cambio de configuración: hoy son unas 205 advertencias, y en Domain cambiaría
+      el modelo de EF (las propiedades string pasarían a NOT NULL), lo que requiere una migración.
+      Las demás advertencias del compilador ya no se ocultan.
+    -->
+    <NoWarn>$(NoWarn);CS8632</NoWarn>
   </PropertyGroup>
 </Project>

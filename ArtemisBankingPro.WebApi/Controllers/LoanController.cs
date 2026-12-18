@@ -1,3 +1,4 @@
+using ArtemisBankingPro.Domain.Enums;
 using ArtemisBankingPro.Application.Common;
 using ArtemisBankingPro.Application.DTOs;
 using ArtemisBankingPro.Application.DTOs.Loan;
@@ -17,7 +18,7 @@ namespace ArtemisBankingPro.WebApi.Controllers
     /// </summary>
     [ApiController]
     [Route("api/loan")]
-    [Authorize(Roles = "Administrador")]
+    [Authorize(Roles = nameof(Roles.Administrador))]
     [Consumes("application/json")]
     [Produces("application/json")]
     public class LoanController : ControllerBase

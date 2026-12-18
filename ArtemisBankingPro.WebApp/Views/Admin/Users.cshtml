@@ -73,20 +73,14 @@
                             <td>@user.Cedula</td>
                             <td>
                                 @{
-                                    var roleName = user.RoleId switch
+                                    var role = (Roles)user.RoleId;
+                                    var roleName = Enum.IsDefined(role) ? role.ToString() : "Desconocido";
+                                    var roleColor = role switch
                                     {
-                                        1 => "Administrador",
-                                        2 => "Cajero",
-                                        3 => "Cliente",
-                                        4 => "Comercio",
-                                        _ => "Desconocido"
-                                    };
-                                    var roleColor = user.RoleId switch
-                                    {
-                                        1 => "primary",
-                                        2 => "info",
-                                        3 => "success",
-                                        4 => "secondary",
+                                        Roles.Administrador => "primary",
+                                        Roles.Cajero => "info",
+                                        Roles.Cliente => "success",
+                                        Roles.Comercio => "secondary",
                                         _ => "dark"
                                     };
                                 }

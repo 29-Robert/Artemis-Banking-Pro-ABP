@@ -38,15 +38,16 @@ namespace ArtemisBankingPro.Persistence.Repositories
             }
         }
 
-            public async Task<IEnumerable<Transaction>> GetByPerformedUserAndDateAsync(int cashierId,DateTime date)
-            
-            {
+        public async Task<IEnumerable<Transaction>> GetByPerformedUserAndDateRangeAsync(int cashierId, DateTime fromUtc, DateTime toUtc)
+        {
             return await _dbContext.Transactions
                 .Where(t =>
                     t.PerformedByUserId == cashierId &&
-                    t.CreatedAt.Date == date.Date)
+                    t.CreatedAt >= fromUtc &&
+                    t.CreatedAt < toUtc)
                 .ToListAsync();
-            }
+        }
+
         public async Task<IReadOnlyList<Transaction>> GetAllApprovedAsync()
         {
             return await _dbContext.Transactions
