@@ -30,6 +30,18 @@ namespace ArtemisBankingPro.Tests
         }
 
         [Fact]
+        public async Task Response_EchoesCorrelationIdHeader()
+        {
+            var request = new HttpRequestMessage(HttpMethod.Get, "/api/users");
+            request.Headers.Add("X-Correlation-ID", "prueba-correlacion-1");
+
+            var response = await _client.SendAsync(request);
+
+            Assert.True(response.Headers.TryGetValues("X-Correlation-ID", out var values));
+            Assert.Equal("prueba-correlacion-1", Assert.Single(values));
+        }
+
+        [Fact]
         public async Task ProtectedEndpoint_WithInvalidToken_Returns401()
         {
             var request = new HttpRequestMessage(HttpMethod.Get, "/api/users");

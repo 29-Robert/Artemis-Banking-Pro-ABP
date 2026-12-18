@@ -1,3 +1,6 @@
+using ArtemisBankingPro.Application.Extensions;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging;
 using ArtemisBankingPro.Application.Exceptions;
 using ArtemisBankingPro.Application.DTOs.Beneficiaries;
 using ArtemisBankingPro.Application.DTOs.Transactions;
@@ -14,6 +17,7 @@ namespace ArtemisBankingPro.Application.Services
 {
     public class BeneficiaryService : IBeneficiaryService
     {
+        private readonly ILogger<BeneficiaryService> _logger;
         private readonly IBeneficiaryRepository _beneficiaryRepository;
         private readonly ISavingsAccountRepository _accountRepository;
         private readonly ITransactionRepository _transactionRepository;
@@ -27,7 +31,8 @@ namespace ArtemisBankingPro.Application.Services
             ITransactionRepository transactionRepository,
             IEmailService emailService,
             IUnitOfWork unitOfWork,
-            IUserRepository userRepository)
+            IUserRepository userRepository,
+            ILogger<BeneficiaryService>? logger = null)
         {
             _beneficiaryRepository = beneficiaryRepository;
             _accountRepository = accountRepository;
@@ -35,6 +40,7 @@ namespace ArtemisBankingPro.Application.Services
             _emailService = emailService;
             _unitOfWork = unitOfWork;
             _userRepository = userRepository;
+            _logger = logger ?? NullLogger<BeneficiaryService>.Instance;
         }
 
         public async Task<BeneficiaryDto> AddBeneficiaryAsync(int clientId, CreateBeneficiaryDto dto)
@@ -66,6 +72,7 @@ namespace ArtemisBankingPro.Application.Services
 
             await _beneficiaryRepository.AddAsync(beneficiary);
             await _beneficiaryRepository.SaveChangesAsync();
+            _logger.LogInformation("Beneficiario AGREGADO. Cliente: {ClientId}, Cuenta beneficiaria: {Account}", clientId, beneficiary.BeneficiaryAccountNumber);
 
             return new BeneficiaryDto
             {
@@ -83,6 +90,7 @@ namespace ArtemisBankingPro.Application.Services
 
             await _beneficiaryRepository.DeleteAsync(beneficiary);
             await _beneficiaryRepository.SaveChangesAsync();
+            _logger.LogInformation("Beneficiario ELIMINADO. Cliente: {ClientId}, Beneficiario ID: {BeneficiaryId}", clientId, id);
         }
 
         public async Task TransferToBeneficiaryAsync(ExpressTransactionDto dto, int clientId)
@@ -160,6 +168,7 @@ namespace ArtemisBankingPro.Application.Services
                 await _transactionRepository.AddAsync(creditTx);
 
                 await _unitOfWork.CommitAsync();
+                _logger.LogInformation("Transferencia a beneficiario REALIZADA. Cliente: {ClientId}, Origen: {Source}, Destino: {Destination}, Monto: RD$ {Amount:N2}", clientId, dto.SourceAccountNumber, dto.DestinationAccountNumber, dto.Amount);
 
                 try
                 {
@@ -170,10 +179,14 @@ namespace ArtemisBankingPro.Application.Services
                                   $"Fecha: {DateTime.Now:dd/MM/yyyy HH:mm:ss}\n";
                     await _emailService.SendNotificationEmailAsync(srcUser.Email ?? "soporte@artemisbanking.com", "Transferencia a Beneficiario Realizada", body);
                 }
-                catch { }
+                catch (Exception emailEx)
+                {
+                    _logger.LogWarning(emailEx, "No se pudo enviar el correo de notificación de transferencia a beneficiario.");
+                }
             }
-            catch
+            catch (Exception ex)
             {
+                _logger.LogError(ex, "Transferencia a beneficiario revertida. Origen: {Source}, Destino: {Destination}, Monto: RD$ {Amount:N2}", dto.SourceAccountNumber, dto.DestinationAccountNumber, dto.Amount);
                 await _unitOfWork.RollbackAsync();
                 throw;
             }

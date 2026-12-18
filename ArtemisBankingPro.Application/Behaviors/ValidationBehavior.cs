@@ -3,7 +3,7 @@ using MediatR;
 
 namespace ArtemisBankingPro.Application.Behaviors
 {
-    public class ValidationBehavior<TRequest, TResponse>(IEnumerable<IValidator<TRequest>> validators) : IPipelineBehavior<TRequest, TResponse> where TRequest : IRequest<TResponse>
+    public class ValidationBehavior<TRequest, TResponse>(IEnumerable<IValidator<TRequest>> validators) : IPipelineBehavior<TRequest, TResponse> where TRequest : notnull
     {
         private readonly IEnumerable<IValidator<TRequest>> _validators = validators;
 
@@ -17,7 +17,9 @@ namespace ArtemisBankingPro.Application.Behaviors
 
                 if (failures.Count != 0)
                 {
-                    throw new ValidationException(failures);
+                    // Mensaje legible (la WebApp lo muestra tal cual); la API usa Errors para el detalle.
+                    var message = string.Join(" ", failures.Select(f => f.ErrorMessage).Distinct());
+                    throw new ValidationException(message, failures);
                 }
             }
             return await next(cancellationToken);

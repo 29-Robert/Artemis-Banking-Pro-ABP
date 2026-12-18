@@ -1,3 +1,6 @@
+using ArtemisBankingPro.Application.Extensions;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging;
 using ArtemisBankingPro.Application.Exceptions;
 using ArtemisBankingPro.Application.DTOs.Account;
 using ArtemisBankingPro.Application.DTOs.Home;
@@ -17,6 +20,7 @@ namespace ArtemisBankingPro.Application.Services
 {
     public class SavingsAccountService : ISavingsAccountService
     {
+        private readonly ILogger<SavingsAccountService> _logger;
         private readonly ISavingsAccountRepository _accountRepository;
         private readonly ITransactionRepository _transactionRepository;
         private readonly IUserRepository _userRepository;
@@ -30,7 +34,8 @@ namespace ArtemisBankingPro.Application.Services
             IUserRepository userRepository,
             ILoanRepository loanRepository,
             ICreditCardRepository creditCardRepository,
-            IEmailService emailService)
+            IEmailService emailService,
+            ILogger<SavingsAccountService>? logger = null)
         {
             _accountRepository = accountRepository;
             _transactionRepository = transactionRepository;
@@ -38,6 +43,7 @@ namespace ArtemisBankingPro.Application.Services
             _loanRepository = loanRepository;
             _creditCardRepository = creditCardRepository;
             _emailService = emailService;
+            _logger = logger ?? NullLogger<SavingsAccountService>.Instance;
         }
 
         public async Task<SavingsAccountDetailDto> CreateSecondaryAccountAsync(CreateSecondaryAccountDto dto)
@@ -104,6 +110,7 @@ namespace ArtemisBankingPro.Application.Services
             }
 
             await _accountRepository.SaveChangesAsync();
+            _logger.LogInformation("Cuenta secundaria CREADA: {Account}, Cliente ID: {ClientId}, Balance inicial: RD$ {Balance:N2}", newAccount.AccountNumber, newAccount.UserId, newAccount.Balance);
 
             return new SavingsAccountDetailDto
             {
@@ -186,6 +193,7 @@ namespace ArtemisBankingPro.Application.Services
 
             await _accountRepository.UpdateAsync(accountToCancel);
             await _accountRepository.SaveChangesAsync();
+            _logger.LogInformation("Cuenta secundaria CANCELADA: {Account}", accountNumber);
         }
 
         public async Task<IEnumerable<TransactionDto>> GetTransactionHistoryAsync(string accountNumber, int page, int pageSize)
@@ -337,6 +345,7 @@ namespace ArtemisBankingPro.Application.Services
             };
             await _transactionRepository.AddAsync(transaction);
             await _accountRepository.SaveChangesAsync();
+            _logger.LogInformation("Pago de tarjeta propia REALIZADO. Cliente: {ClientId}, Cuenta: {Account}, Tarjeta: {Card}, Monto: RD$ {Amount:N2}", clientId, sourceAccountNumber, cardNumber.MaskCardNumber(), amount);
 
             // Notificación por correo
             try
@@ -348,7 +357,10 @@ namespace ArtemisBankingPro.Application.Services
                               $"Fecha: {DateTime.Now:dd/MM/yyyy HH:mm:ss}\n";
                 await _emailService.SendNotificationEmailAsync(user.Email ?? "soporte@artemisbanking.com", "Pago de Tarjeta de Crédito Realizado", body);
             }
-            catch { }
+            catch (Exception emailEx)
+            {
+                _logger.LogWarning(emailEx, "No se pudo enviar el correo de notificación de pago de tarjeta.");
+            }
         }
 
         public async Task ProcessLoanPaymentOwnAccountAsync(string sourceAccountNumber, string loanNumber, decimal amount, string clientId)
@@ -423,6 +435,7 @@ namespace ArtemisBankingPro.Application.Services
             };
             await _transactionRepository.AddAsync(transaction);
             await _accountRepository.SaveChangesAsync();
+            _logger.LogInformation("Pago de préstamo propio REALIZADO. Cliente: {ClientId}, Cuenta: {Account}, Préstamo: {Loan}, Monto: RD$ {Amount:N2}", clientId, sourceAccountNumber, loanNumber, amount);
 
             // Notificación por correo
             try
@@ -434,7 +447,10 @@ namespace ArtemisBankingPro.Application.Services
                               $"Fecha: {DateTime.Now:dd/MM/yyyy HH:mm:ss}\n";
                 await _emailService.SendNotificationEmailAsync(user.Email ?? "soporte@artemisbanking.com", "Pago de Préstamo Realizado", body);
             }
-            catch { }
+            catch (Exception emailEx)
+            {
+                _logger.LogWarning(emailEx, "No se pudo enviar el correo de notificación de pago de préstamo.");
+            }
         }
 
         public async Task ProcessCashAdvanceAsync(string sourceAccountNumber, string cardNumber, decimal amount, string clientId)
@@ -486,6 +502,7 @@ namespace ArtemisBankingPro.Application.Services
             };
             await _transactionRepository.AddAsync(transaction);
             await _accountRepository.SaveChangesAsync();
+            _logger.LogInformation("Avance de efectivo REALIZADO. Cliente: {ClientId}, Cuenta: {Account}, Tarjeta: {Card}, Monto: RD$ {Amount:N2}, Cargo total: RD$ {Total:N2}", clientId, sourceAccountNumber, cardNumber.MaskCardNumber(), amount, totalCharge);
 
             // Notificación por correo
             try
@@ -498,7 +515,10 @@ namespace ArtemisBankingPro.Application.Services
                               $"Fecha: {DateTime.Now:dd/MM/yyyy HH:mm:ss}\n";
                 await _emailService.SendNotificationEmailAsync(user.Email ?? "soporte@artemisbanking.com", "Avance de Efectivo Procesado", body);
             }
-            catch { }
+            catch (Exception emailEx)
+            {
+                _logger.LogWarning(emailEx, "No se pudo enviar el correo de notificación de avance de efectivo.");
+            }
         }
 
         public async Task BlockAccountAsync(string accountNumber)
@@ -508,6 +528,7 @@ namespace ArtemisBankingPro.Application.Services
             account.IsBlocked = true;
             await _accountRepository.UpdateAsync(account);
             await _accountRepository.SaveChangesAsync();
+            _logger.LogInformation("Cuenta BLOQUEADA: {Account}", accountNumber);
         }
 
         public async Task UnblockAccountAsync(string accountNumber)
@@ -517,6 +538,7 @@ namespace ArtemisBankingPro.Application.Services
             account.IsBlocked = false;
             await _accountRepository.UpdateAsync(account);
             await _accountRepository.SaveChangesAsync();
+            _logger.LogInformation("Cuenta DESBLOQUEADA: {Account}", accountNumber);
         }
 
         public async Task SetBlockedAmountAsync(string accountNumber, decimal amount)
@@ -527,6 +549,7 @@ namespace ArtemisBankingPro.Application.Services
             account.BlockedAmount = amount;
             await _accountRepository.UpdateAsync(account);
             await _accountRepository.SaveChangesAsync();
+            _logger.LogInformation("Monto retenido ACTUALIZADO. Cuenta: {Account}, Monto: RD$ {Amount:N2}", accountNumber, amount);
         }
 
         public async Task CreditToMainAsync(string clientId, decimal amount)

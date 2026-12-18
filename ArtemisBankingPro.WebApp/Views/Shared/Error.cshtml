@@ -1,4 +1,4 @@
-@model ErrorViewModel
+﻿@model ErrorViewModel
 @{
     ViewData["Title"] = "Error";
 }
@@ -10,8 +10,9 @@
                 <div class="mb-4">
                     <span style="font-size: 4rem;">⚠️</span>
                 </div>
-                <h2 class="text-danger fw-bold mb-3">Ha ocurrido un error</h2>
-                <p class="text-muted mb-4">Lo sentimos, algo salió mal al procesar su solicitud. Por favor, intente nuevamente.</p>
+                <p class="text-muted small mb-1">Error @Model?.StatusCode</p>
+                <h2 class="text-danger fw-bold mb-3">@(Model?.Title ?? "Ha ocurrido un error")</h2>
+                <p class="text-muted mb-4">@(Model?.Detail ?? "Lo sentimos, algo salió mal al procesar su solicitud. Por favor, intente nuevamente.")</p>
 
                 @if (Model?.ShowRequestId ?? false)
                 {

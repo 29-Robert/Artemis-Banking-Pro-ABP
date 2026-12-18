@@ -1,3 +1,6 @@
+using ArtemisBankingPro.Application.Extensions;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging;
 using ArtemisBankingPro.Application.Exceptions;
 using ArtemisBankingPro.Application.DTOs.Account;
 using ArtemisBankingPro.Application.DTOs.Transactions;
@@ -13,6 +16,7 @@ namespace ArtemisBankingPro.Application.Services
 {
     public class TransactionService : ITransactionService
     {
+        private readonly ILogger<TransactionService> _logger;
         private readonly ISavingsAccountRepository _accountRepository;
         private readonly ITransactionRepository _transactionRepository;
         private readonly IEmailService _emailService;
@@ -24,13 +28,15 @@ namespace ArtemisBankingPro.Application.Services
             ITransactionRepository transactionRepository,
             IEmailService emailService,
             IUnitOfWork unitOfWork,
-            IUserRepository userRepository)
+            IUserRepository userRepository,
+            ILogger<TransactionService>? logger = null)
         {
             _accountRepository = accountRepository;
             _transactionRepository = transactionRepository;
             _emailService = emailService;
             _unitOfWork = unitOfWork;
             _userRepository = userRepository;
+            _logger = logger ?? NullLogger<TransactionService>.Instance;
         }
 
         public async Task ExpressTransactionAsync(ExpressTransactionDto dto, int clientId)
@@ -89,6 +95,7 @@ namespace ArtemisBankingPro.Application.Services
                 await _transactionRepository.AddAsync(creditTx);
 
                 await _unitOfWork.CommitAsync();
+                _logger.LogInformation("Transferencia express REALIZADA. Cliente: {ClientId}, Origen: {Source}, Destino: {Destination}, Monto: RD$ {Amount:N2}", clientId, dto.SourceAccountNumber, dto.DestinationAccountNumber, dto.Amount);
 
                 try
                 {
@@ -101,10 +108,14 @@ namespace ArtemisBankingPro.Application.Services
                     string emailOrigen = srcUser.Email ?? "soporte@artemisbanking.com";
                     await _emailService.SendNotificationEmailAsync(emailOrigen, "Transferencia Express Realizada", body);
                 }
-                catch { }
+                catch (Exception emailEx)
+                {
+                    _logger.LogWarning(emailEx, "No se pudo enviar el correo de notificación de transferencia express.");
+                }
             }
-            catch
+            catch (Exception ex)
             {
+                _logger.LogError(ex, "Transferencia express revertida. Origen: {Source}, Destino: {Destination}, Monto: RD$ {Amount:N2}", dto.SourceAccountNumber, dto.DestinationAccountNumber, dto.Amount);
                 await _unitOfWork.RollbackAsync();
                 throw;
             }
@@ -196,6 +207,7 @@ namespace ArtemisBankingPro.Application.Services
                 await _transactionRepository.AddAsync(creditTransaction);
 
                 await _unitOfWork.CommitAsync();
+                _logger.LogInformation("Transferencia entre cuentas propias REALIZADA. Cliente: {ClientId}, Origen: {Source}, Destino: {Destination}, Monto: RD$ {Amount:N2}", clientId, dto.SourceAccountNumber, dto.DestinationAccountNumber, dto.Amount);
 
                 try
                 {
@@ -218,13 +230,15 @@ namespace ArtemisBankingPro.Application.Services
 
                     return new AccountResponseDto { IsSuccess = true, Message = "Transferencia realizada con éxito." };
                 }
-                catch
+                catch (Exception emailEx)
                 {
+                    _logger.LogWarning(emailEx, "No se pudo enviar el correo de notificación de transferencia entre cuentas propias.");
                     return new AccountResponseDto { IsSuccess = true, Message = "La transferencia fue realizada correctamente, pero no fue posible enviar el correo de notificación." };
                 }
             }
-            catch
+            catch (Exception ex)
             {
+                _logger.LogError(ex, "Transferencia entre cuentas propias revertida. Origen: {Source}, Destino: {Destination}, Monto: RD$ {Amount:N2}", dto.SourceAccountNumber, dto.DestinationAccountNumber, dto.Amount);
                 await _unitOfWork.RollbackAsync();
                 throw;
             }
@@ -246,6 +260,7 @@ namespace ArtemisBankingPro.Application.Services
                 };
                 await _transactionRepository.AddAsync(rejectedTransaction);
                 await _transactionRepository.SaveChangesAsync();
+                _logger.LogWarning("Transacción RECHAZADA. Cuenta: {Account}, Monto: RD$ {Amount:N2}, Razón: {Reason}", sourceAccountNumber, amount, reason);
             }
         }
     }
