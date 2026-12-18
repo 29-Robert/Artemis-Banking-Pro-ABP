@@ -1,3 +1,4 @@
+using ArtemisBankingPro.Application.Exceptions;
 using ArtemisBankingPro.Application.DTOs.Commerces;
 using ArtemisBankingPro.Application.Interfaces.Repositories;
 using ArtemisBankingPro.Application.Interfaces.Services;
@@ -54,13 +55,13 @@ namespace ArtemisBankingPro.Application.Services
             var existingRnc = await commerceRepository.GetByRncAsync(dto.RNC);
             if (existingRnc != null)
             {
-                throw new InvalidOperationException($"El RNC '{dto.RNC}' ya está registrado.");
+                throw new ConflictException($"El RNC '{dto.RNC}' ya está registrado.");
             }
 
             var existingEmail = await commerceRepository.GetByEmailAsync(dto.Email);
             if (existingEmail != null)
             {
-                throw new InvalidOperationException($"El correo electrónico '{dto.Email}' ya está registrado.");
+                throw new ConflictException($"El correo electrónico '{dto.Email}' ya está registrado.");
             }
 
             string principalAccountNumber = new Random().Next(100000000, 999999999).ToString();
@@ -156,12 +157,12 @@ namespace ArtemisBankingPro.Application.Services
             var existingRnc = await commerceRepository.GetByRncAsync(dto.RNC);
             if (existingRnc != null && existingRnc.Id != id)
             {
-                throw new InvalidOperationException($"El RNC '{dto.RNC}' ya está en uso por otro comercio.");
+                throw new ConflictException($"El RNC '{dto.RNC}' ya está en uso por otro comercio.");
             }
             var existingEmail = await commerceRepository.GetByEmailAsync(dto.Email);
             if (existingEmail != null && existingEmail.Id != id)
             {
-                throw new InvalidOperationException($"El correo '{dto.Email}' ya está en uso por otro comercio.");
+                throw new ConflictException($"El correo '{dto.Email}' ya está en uso por otro comercio.");
             }
             using (var transaction = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled))
             {

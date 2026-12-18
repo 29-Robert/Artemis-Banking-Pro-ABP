@@ -11,7 +11,7 @@ namespace ArtemisBankingPro.Application.Interfaces.Services
 {
     public interface ITransactionService
     {
-        Task ExpressTransactionAsync(ExpressTransactionDto dto);
+        Task ExpressTransactionAsync(ExpressTransactionDto dto, int clientId);
 
         Task<AccountResponseDto> OwnAccountTransferAsync(OwnAccountTransferDto dto, string clientId);
     }

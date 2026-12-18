@@ -134,7 +134,7 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
         }
 
         [Fact]
-        public async Task Handle_UnauthorizedRole_ThrowsUnauthorizedAccessException()
+        public async Task Handle_UnauthorizedRole_ThrowsForbiddenAccessException()
         {
             var command = new LoginCommand { Username = "client_user", Password = "123Password!" };
 
@@ -150,7 +150,7 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
 
             Func<Task> act = async () => await _handler.Handle(command, CancellationToken.None);
 
-            await act.Should().ThrowAsync<UnauthorizedAccessException>()
+            await act.Should().ThrowAsync<ArtemisBankingPro.Application.Exceptions.ForbiddenAccessException>()
                 .WithMessage("Acceso denegado. No tiene permisos para utilizar este recurso.");
         }
     }

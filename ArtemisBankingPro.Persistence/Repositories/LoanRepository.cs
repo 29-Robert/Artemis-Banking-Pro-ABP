@@ -71,7 +71,10 @@ namespace ArtemisBankingPro.Persistence.Repositories
                 query = query.Where(l => l.Status == status);
             }
 
-            query = query.OrderByDescending(l => l.CreatedAt);
+            // Activos primero y luego completados; dentro de cada grupo, del más reciente al más antiguo.
+            query = query
+                .OrderBy(l => l.Status == "Activo" ? 0 : 1)
+                .ThenByDescending(l => l.CreatedAt);
 
             var totalCount = await query.CountAsync();
 
@@ -94,14 +97,18 @@ namespace ArtemisBankingPro.Persistence.Repositories
             return await _dbContext.Set<Loan>()
                 .Where(l => l.ClientId == clientId && (l.Status == "Activo" || l.Status == "Aprobado"))
                 .SelectMany(l => l.Installments)
-                .Where(i => i.PaymentStatus == "Pendiente")
+                .Where(i => i.PaymentStatus != "Pagada")
                 .SumAsync(i => i.PendingInstallmentAmount);
         }
+        // Deuda pendiente (cuotas sin pagar) de los préstamos activos de clientes activos.
+        // Debe calcularse igual que GetTotalActiveDebtByClientAsync para que el promedio sea comparable.
         public async Task<decimal> GetTotalActiveDebtSystemWideAsync()
         {
             return await _dbContext.Set<Loan>()
-                .Where(l => l.Status == "Activo" || l.Status == "Aprobado")
-                .SumAsync(l => l.CapitalAmount);
+                .Where(l => (l.Status == "Activo" || l.Status == "Aprobado") && l.Client != null && l.Client.IsActive)
+                .SelectMany(l => l.Installments)
+                .Where(i => i.PaymentStatus != "Pagada")
+                .SumAsync(i => i.PendingInstallmentAmount);
         }
     }
 }

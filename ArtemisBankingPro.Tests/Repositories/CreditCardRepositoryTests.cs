@@ -95,13 +95,18 @@ namespace ArtemisBankingPro.Tests.Repositories
         }
 
         [Fact]
-        public async Task GetTotalActiveDebtSystemWideAsync_DeberiaSumarTodasLasTarjetasActivasDeTodosLosClientes()
+        public async Task GetTotalActiveDebtSystemWideAsync_DeberiaSumarTarjetasActivasDeClientesActivos()
         {
             await using var context = CreateContext();
 
+            context.Users.Add(new User { Id = 1, Username = "c1", IsActive = true });
+            context.Users.Add(new User { Id = 2, Username = "c2", IsActive = true });
+            context.Users.Add(new User { Id = 3, Username = "c3", IsActive = false });
             context.CreditCards.Add(new CreditCard { ClientId = 1, CardNumber = "2000000000000001", Status = "Activa", AdminId = 1, CurrentDebt = 100m });
             context.CreditCards.Add(new CreditCard { ClientId = 2, CardNumber = "2000000000000002", Status = "Activa", AdminId = 1, CurrentDebt = 200m });
-            context.CreditCards.Add(new CreditCard { ClientId = 3, CardNumber = "2000000000000003", Status = "Cancelada", AdminId = 1, CurrentDebt = 5000m });
+            context.CreditCards.Add(new CreditCard { ClientId = 2, CardNumber = "2000000000000003", Status = "Cancelada", AdminId = 1, CurrentDebt = 5000m });
+            // El promedio del sistema se divide entre clientes activos: la deuda de un inactivo no cuenta.
+            context.CreditCards.Add(new CreditCard { ClientId = 3, CardNumber = "2000000000000004", Status = "Activa", AdminId = 1, CurrentDebt = 900m });
             await context.SaveChangesAsync();
 
             var repository = new CreditCardRepository(context);

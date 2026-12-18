@@ -1,9 +1,8 @@
 using ArtemisBankingPro.Application.DTOs;
+using ArtemisBankingPro.Application.DTOs.Users;
 using ArtemisBankingPro.Application.Features.Users.Commands.ActivateUser;
-using ArtemisBankingPro.Application.Features.Users.Commands.CreateUser;
-using ArtemisBankingPro.Application.Interfaces.Repositories;
-using ArtemisBankingPro.Application.Interfaces.Services;
-using ArtemisBankingPro.Domain.Entities;
+using ArtemisBankingPro.Application.Features.Users.Commands.ForgotPassword;
+using ArtemisBankingPro.Application.Features.Users.Commands.ResetPassword;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -12,9 +11,9 @@ using Microsoft.AspNetCore.Mvc;
 namespace ArtemisBankingPro.WebApi.Controllers
 {
     /// <summary>
-    /// Controlador para la autenticación, registro y activación de cuentas de usuario.
+    /// Controlador para la autenticación y activación de cuentas de usuario.
     /// </summary>
-    [Route("api/[controller]")]
+    [Route("account")]
     [ApiController]
     [Produces("application/json")]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
@@ -29,6 +28,7 @@ namespace ArtemisBankingPro.WebApi.Controllers
         [ProducesResponseType(StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
         public async Task<IActionResult> Login([FromBody] LoginRequestDto request) 
         {
             var result = await mediator.Send(new ArtemisBankingPro.Application.Features.Users.Commands.Login.LoginCommand { Username = request.Username, Password = request.Password });
@@ -36,24 +36,11 @@ namespace ArtemisBankingPro.WebApi.Controllers
         }
 
         /// <summary>
-        /// Registra un nuevo usuario y envía correo de activación.
-        /// </summary>
-        [HttpPost("register")]
-        [AllowAnonymous]
-        [ProducesResponseType(StatusCodes.Status200OK)]
-        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
-        public async Task<IActionResult> Register([FromBody] CreateUserCommand command)
-        {
-            var userId = await mediator.Send(command);
-            return Ok(new { Message = "Usuario registrado exitosamente. Revise su correo para la activación.", UserId = userId });
-        }
-
-        /// <summary>
         /// Activa una cuenta de usuario mediante un token enviado en el cuerpo de la petición.
         /// </summary>
         [HttpPost("confirm")]
         [AllowAnonymous]
-        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> ConfirmAccount([FromBody] ActivateUserCommand command)
         {
@@ -89,12 +76,13 @@ namespace ArtemisBankingPro.WebApi.Controllers
         [AllowAnonymous]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
-        public async Task<IActionResult> GetResetToken([FromBody] ArtemisBankingPro.Application.Features.Users.Commands.ForgotPassword.ForgotPasswordCommand command)
+        public async Task<IActionResult> GetResetToken([FromBody] ForgotPasswordRequestDto request)
         {
-            if (string.IsNullOrEmpty(command.Username))
+            if (string.IsNullOrWhiteSpace(request.UserName))
                 throw new ArgumentException("El nombre de usuario es requerido.");
 
-            await mediator.Send(command);
+            // Sin ResetUrlFormat: el correo de la API lleva el token en el cuerpo, no un enlace.
+            await mediator.Send(new ForgotPasswordCommand { Username = request.UserName, FromApi = true });
             return NoContent();
         }
 
@@ -105,12 +93,19 @@ namespace ArtemisBankingPro.WebApi.Controllers
         [AllowAnonymous]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
-        public async Task<IActionResult> ResetPassword([FromBody] ArtemisBankingPro.Application.Features.Users.Commands.ResetPassword.ResetPasswordCommand command)
+        public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequestDto request)
         {
-            if (string.IsNullOrEmpty(command.Token) || string.IsNullOrEmpty(command.NewPassword))
-                throw new ArgumentException("El token y la nueva contraseña son requeridos.");
+            if (!int.TryParse(request.UserId, out var userId) || userId <= 0)
+                throw new ArgumentException("El campo userId es requerido y debe ser un identificador válido.");
 
-            await mediator.Send(command);
+            // Token, contraseña y confirmación se validan en ResetPasswordCommandValidator (400 si fallan).
+            await mediator.Send(new ResetPasswordCommand
+            {
+                UserId = userId,
+                Token = request.Token,
+                NewPassword = request.Password,
+                ConfirmPassword = request.ConfirmPassword
+            });
             return NoContent();
         }
     }

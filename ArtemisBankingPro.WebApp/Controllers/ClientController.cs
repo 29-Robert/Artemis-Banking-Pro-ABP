@@ -226,7 +226,7 @@ namespace ArtemisBankingPro.WebApp.Controllers
         {
             try
             {
-                await mediator.Send(new RemoveBeneficiaryCommand { Id = id });
+                await mediator.Send(new RemoveBeneficiaryCommand { Id = id, ClientId = int.Parse(GetCurrentUserId()) });
                 TempData["SuccessMessage"] = "Beneficiario eliminado exitosamente.";
             }
             catch (Exception ex)

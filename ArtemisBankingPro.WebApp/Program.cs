@@ -1,3 +1,4 @@
+using ArtemisBankingPro.Infrastructure.Logging;
 using ArtemisBankingPro.Application;
 using ArtemisBankingPro.Application.Interfaces.Repositories;
 using ArtemisBankingPro.Application.Interfaces.Services;
@@ -16,9 +17,12 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Host.UseSerilog((context, configuration) => configuration
     .ReadFrom.Configuration(context.Configuration)
+    .Enrich.FromLogContext()
+    // UseSerilogRequestLogging ya registra una línea por solicitud: se reduce el ruido del framework.
+    .MinimumLevel.Override("Microsoft.AspNetCore", Serilog.Events.LogEventLevel.Warning)
     .WriteTo.Console()
     .WriteTo.File("Logs/artemis_log-.txt", rollingInterval: RollingInterval.Day,
-        outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {Message:lj}{NewLine}{Exception}"));
+        outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] [{CorrelationId}] {UserName} ({Role}) {Endpoint} - {Message:lj}{NewLine}{Exception}"));
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
@@ -68,22 +72,30 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
 
 builder.Services.AddHttpClient();
 
-builder.Services.AddControllersWithViews()
+builder.Services.AddControllersWithViews(options =>
+    {
+        // Protección CSRF global: todo POST/PUT/DELETE debe traer el token antifalsificación.
+        options.Filters.Add(new Microsoft.AspNetCore.Mvc.AutoValidateAntiforgeryTokenAttribute());
+    })
     .AddJsonOptions(options =>
     {
         options.JsonSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
     });
 
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<ArtemisBankingPro.WebApp.Middlewares.GlobalExceptionHandler>();
+
 var app = builder.Build();
+
+// Manejo centralizado de errores con Problem Details (RFC 7807), en todos los entornos:
+// las excepciones pasan por GlobalExceptionHandler y los códigos 4xx/5xx sin contenido
+// se muestran en la misma página de error.
+app.UseExceptionHandler("/Home/Error");
+app.UseStatusCodePagesWithReExecute("/Home/Error/{0}");
 
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/Home/Error");
     app.UseHsts();
-}
-else
-{
-    app.UseDeveloperExceptionPage();
 }
 
 app.UseHttpsRedirection();
@@ -92,6 +104,8 @@ app.UseRouting();
 
 // MIDDLEWARES DE SEGURIDAD
 app.UseAuthentication();
+app.UseRequestLogContext();
+app.UseSerilogRequestLogging();
 app.UseAuthorization();
 
 app.MapControllerRoute(

@@ -58,7 +58,7 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
             var command = new CreateUserCommand { Username = "jdoe", Email = "new@test.com", Cedula = "123" };
 
             // Act & Assert
-            var ex = await Assert.ThrowsAsync<Exception>(() => _handler.Handle(command, CancellationToken.None));
+            var ex = await Assert.ThrowsAnyAsync<Exception>(() => _handler.Handle(command, CancellationToken.None));
             Assert.Contains("Ya existe", ex.Message);
         }
 
@@ -71,7 +71,7 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
 
             var command = new CreateUserCommand { Username = "newuser", RoleId = 4, CommerceId = 1, Email = "test@test.com", Cedula = "123" };
 
-            var ex = await Assert.ThrowsAsync<Exception>(() => _handler.Handle(command, CancellationToken.None));
+            var ex = await Assert.ThrowsAnyAsync<Exception>(() => _handler.Handle(command, CancellationToken.None));
             Assert.Contains("El comercio seleccionado ya tiene un usuario asociado", ex.Message);
         }
 

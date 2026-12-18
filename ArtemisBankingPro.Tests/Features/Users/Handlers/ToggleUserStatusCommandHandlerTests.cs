@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using ArtemisBankingPro.Application.Features.Users.Commands.ToggleUserStatus;
 using ArtemisBankingPro.Domain.Entities;
 using ArtemisBankingPro.Domain.Interfaces.Repositories;
@@ -46,8 +47,32 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
             var command = new ToggleUserStatusCommand { UserId = 99 };
 
             // Act & Assert
-            var ex = await Assert.ThrowsAsync<Exception>(() => _handler.Handle(command, CancellationToken.None));
+            var ex = await Assert.ThrowsAnyAsync<Exception>(() => _handler.Handle(command, CancellationToken.None));
             Assert.Contains("no encontrado", ex.Message);
+        }
+
+        [Theory]
+        [InlineData(true, false)]
+        [InlineData(true, true)]
+        [InlineData(false, true)]
+        public async Task Handle_WithExplicitStatus_SetsThatStatus(bool initial, bool requested)
+        {
+            // La API envía "status" en el body: se asigna tal cual, no se invierte
+            var user = new User { Id = 1, IsActive = initial };
+            _userRepositoryMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(user);
+
+            var result = await _handler.Handle(new ToggleUserStatusCommand { UserId = 1, Status = requested }, CancellationToken.None);
+
+            Assert.Equal(requested, user.IsActive);
+            Assert.Equal(requested, result);
+        }
+
+        [Fact]
+        public async Task Handle_UserNotFound_ThrowsKeyNotFoundException()
+        {
+            _userRepositoryMock.Setup(r => r.GetByIdAsync(99)).ReturnsAsync((User)null);
+
+            await Assert.ThrowsAsync<KeyNotFoundException>(() => _handler.Handle(new ToggleUserStatusCommand { UserId = 99 }, CancellationToken.None));
         }
     }
 }

@@ -1,4 +1,5 @@
-﻿using ArtemisBankingPro.Application.Interfaces.Services;
+﻿using ArtemisBankingPro.Application.Exceptions;
+using ArtemisBankingPro.Application.Interfaces.Services;
 using ArtemisBankingPro.Domain.Entities;
 using ArtemisBankingPro.Domain.Interfaces.Repositories;
 using MediatR;
@@ -23,10 +24,10 @@ namespace ArtemisBankingPro.Application.Features.Users.Commands.ResendActivation
         {
             var user = await userRepository.GetByIdAsync(request.UserId);
             if (user == null)
-                throw new Exception("Usuario no encontrado.");
+                throw new BusinessException("Usuario no encontrado.");
 
             if (user.IsActive)
-                throw new Exception("El usuario ya se encuentra activo.");
+                throw new BusinessException("El usuario ya se encuentra activo.");
 
             var activationToken = Guid.NewGuid().ToString();
 

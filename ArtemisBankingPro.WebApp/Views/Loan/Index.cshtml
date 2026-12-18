@@ -40,10 +40,9 @@
                 </div>
                 <div class="col-sm-3">
                     <select name="status" class="form-select">
-                        <option value="">Todos los estados</option>
-                        <option value="Activo"    selected="@((string)ViewBag.Status == "Activo"    ? "selected" : null)">Activo</option>
-                        <option value="Pagado"    selected="@((string)ViewBag.Status == "Pagado"    ? "selected" : null)">Pagado</option>
-                        <option value="Vencido"   selected="@((string)ViewBag.Status == "Vencido"   ? "selected" : null)">Vencido</option>
+                        <option value="">Todos</option>
+                        <option value="Activo"     selected="@((string)ViewBag.Status == "Activo"     ? "selected" : null)">Activos</option>
+                        <option value="Completado" selected="@((string)ViewBag.Status == "Completado" ? "selected" : null)">Completados</option>
                     </select>
                 </div>
                 <div class="col-auto">
@@ -95,8 +94,7 @@
                                         var badgeClass = loan.Status switch
                                         {
                                             "Activo" => "bg-success",
-                                            "Pagado" => "bg-secondary",
-                                            "Vencido" => "bg-danger",
+                                            "Completado" => "bg-secondary",
                                             _ => "bg-warning text-dark"
                                         };
                                     }

@@ -1,3 +1,4 @@
+using ArtemisBankingPro.Infrastructure.Logging;
 using ArtemisBankingPro.Application;
 using ArtemisBankingPro.Application.Interfaces.Repositories;
 using ArtemisBankingPro.Application.Interfaces.Services;
@@ -17,9 +18,12 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Host.UseSerilog((context, configuration) => configuration
     .ReadFrom.Configuration(context.Configuration)
+    .Enrich.FromLogContext()
+    // UseSerilogRequestLogging ya registra una línea por solicitud: se reduce el ruido del framework.
+    .MinimumLevel.Override("Microsoft.AspNetCore", Serilog.Events.LogEventLevel.Warning)
     .WriteTo.Console()
     .WriteTo.File("Logs/artemis_log-.txt", rollingInterval: RollingInterval.Day,
-        outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {Message:lj}{NewLine}{Exception}"));
+        outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] [{CorrelationId}] {UserName} ({Role}) {Endpoint} - {Message:lj}{NewLine}{Exception}"));
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
@@ -80,6 +84,34 @@ builder.Services.AddAuthentication(options =>
         ValidateAudience = true,
         ValidAudience = jwtSettings["Audience"],
         ClockSkew = TimeSpan.Zero
+    };
+
+    // Respuestas 401/403 en formato Problem Details con los mensajes que pide el enunciado.
+    options.Events = new JwtBearerEvents
+    {
+        OnChallenge = async context =>
+        {
+            context.HandleResponse();
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            await context.Response.WriteAsJsonAsync(new Microsoft.AspNetCore.Mvc.ProblemDetails
+            {
+                Status = StatusCodes.Status401Unauthorized,
+                Title = "No autorizado",
+                Detail = "No tiene autorización para acceder a este recurso.",
+                Type = "https://tools.ietf.org/html/rfc7807"
+            }, options: null, contentType: "application/problem+json");
+        },
+        OnForbidden = async context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            await context.Response.WriteAsJsonAsync(new Microsoft.AspNetCore.Mvc.ProblemDetails
+            {
+                Status = StatusCodes.Status403Forbidden,
+                Title = "Acceso denegado",
+                Detail = "Acceso denegado. No tiene permisos para utilizar este recurso.",
+                Type = "https://tools.ietf.org/html/rfc7807"
+            }, options: null, contentType: "application/problem+json");
+        }
     };
 });
 
@@ -145,6 +177,8 @@ else
 
 app.UseHttpsRedirection();
 app.UseAuthentication();
+app.UseRequestLogContext();
+app.UseSerilogRequestLogging();
 app.UseAuthorization();
 app.MapControllers();
 app.Run();

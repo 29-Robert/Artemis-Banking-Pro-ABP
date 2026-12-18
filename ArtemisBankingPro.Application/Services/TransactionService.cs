@@ -1,3 +1,7 @@
+using ArtemisBankingPro.Application.Extensions;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging;
+using ArtemisBankingPro.Application.Exceptions;
 using ArtemisBankingPro.Application.DTOs.Account;
 using ArtemisBankingPro.Application.DTOs.Transactions;
 using ArtemisBankingPro.Application.Interfaces.Repositories;
@@ -12,6 +16,7 @@ namespace ArtemisBankingPro.Application.Services
 {
     public class TransactionService : ITransactionService
     {
+        private readonly ILogger<TransactionService> _logger;
         private readonly ISavingsAccountRepository _accountRepository;
         private readonly ITransactionRepository _transactionRepository;
         private readonly IEmailService _emailService;
@@ -23,39 +28,41 @@ namespace ArtemisBankingPro.Application.Services
             ITransactionRepository transactionRepository,
             IEmailService emailService,
             IUnitOfWork unitOfWork,
-            IUserRepository userRepository)
+            IUserRepository userRepository,
+            ILogger<TransactionService>? logger = null)
         {
             _accountRepository = accountRepository;
             _transactionRepository = transactionRepository;
             _emailService = emailService;
             _unitOfWork = unitOfWork;
             _userRepository = userRepository;
+            _logger = logger ?? NullLogger<TransactionService>.Instance;
         }
 
-        public async Task ExpressTransactionAsync(ExpressTransactionDto dto)
+        public async Task ExpressTransactionAsync(ExpressTransactionDto dto, int clientId)
         {
-            if (dto.Amount <= 0) throw new Exception("El monto a transferir debe ser mayor que cero.");
-            if (dto.SourceAccountNumber == dto.DestinationAccountNumber) throw new Exception("La cuenta de origen y destino no pueden ser la misma.");
+            if (dto.Amount <= 0) throw new BusinessException("El monto a transferir debe ser mayor que cero.");
+            if (dto.SourceAccountNumber == dto.DestinationAccountNumber) throw new BusinessException("La cuenta de origen y destino no pueden ser la misma.");
 
             await _unitOfWork.BeginTransactionAsync();
             try
             {
                 var srcAcc = await _accountRepository.GetByAccountNumberAsync(dto.SourceAccountNumber);
-                if (srcAcc == null) throw new Exception("La cuenta de origen no existe.");
-                if (srcAcc.Status == AccountStatus.Cancelada) throw new Exception("Operación denegada. La cuenta de origen se encuentra cancelada.");
-                if (srcAcc.IsBlocked) throw new Exception("La cuenta de origen se encuentra bloqueada.");
-                if (srcAcc.Balance - srcAcc.BlockedAmount < dto.Amount) throw new Exception("Fondos insuficientes en la cuenta de origen.");
+                if (srcAcc == null || srcAcc.UserId != clientId) throw new BusinessException("La cuenta de origen no existe o no le pertenece.");
+                if (srcAcc.Status == AccountStatus.Cancelada) throw new BusinessException("Operación denegada. La cuenta de origen se encuentra cancelada.");
+                if (srcAcc.IsBlocked) throw new BusinessException("La cuenta de origen se encuentra bloqueada.");
+                if (srcAcc.Balance - srcAcc.BlockedAmount < dto.Amount) throw new BusinessException("Fondos insuficientes en la cuenta de origen.");
 
                 var srcUser = await _userRepository.GetByIdAsync(srcAcc.UserId);
-                if (srcUser == null || !srcUser.IsActive) throw new Exception("El usuario de la cuenta de origen no se encuentra activo.");
+                if (srcUser == null || !srcUser.IsActive) throw new BusinessException("El usuario de la cuenta de origen no se encuentra activo.");
 
                 var tgtAcc = await _accountRepository.GetByAccountNumberAsync(dto.DestinationAccountNumber);
-                if (tgtAcc == null) throw new Exception("La cuenta de destino no existe.");
-                if (tgtAcc.Status == AccountStatus.Cancelada) throw new Exception("Operación denegada. La cuenta de destino se encuentra cancelada.");
-                if (tgtAcc.IsBlocked) throw new Exception("La cuenta de destino se encuentra bloqueada.");
+                if (tgtAcc == null) throw new BusinessException("La cuenta de destino no existe.");
+                if (tgtAcc.Status == AccountStatus.Cancelada) throw new BusinessException("Operación denegada. La cuenta de destino se encuentra cancelada.");
+                if (tgtAcc.IsBlocked) throw new BusinessException("La cuenta de destino se encuentra bloqueada.");
 
                 var tgtUser = await _userRepository.GetByIdAsync(tgtAcc.UserId);
-                if (tgtUser == null || !tgtUser.IsActive) throw new Exception("El usuario de la cuenta de destino no se encuentra activo.");
+                if (tgtUser == null || !tgtUser.IsActive) throw new BusinessException("El usuario de la cuenta de destino no se encuentra activo.");
 
                 srcAcc.Balance -= dto.Amount;
                 tgtAcc.Balance += dto.Amount;
@@ -88,6 +95,7 @@ namespace ArtemisBankingPro.Application.Services
                 await _transactionRepository.AddAsync(creditTx);
 
                 await _unitOfWork.CommitAsync();
+                _logger.LogInformation("Transferencia express REALIZADA. Cliente: {ClientId}, Origen: {Source}, Destino: {Destination}, Monto: RD$ {Amount:N2}", clientId, dto.SourceAccountNumber, dto.DestinationAccountNumber, dto.Amount);
 
                 try
                 {
@@ -100,10 +108,14 @@ namespace ArtemisBankingPro.Application.Services
                     string emailOrigen = srcUser.Email ?? "soporte@artemisbanking.com";
                     await _emailService.SendNotificationEmailAsync(emailOrigen, "Transferencia Express Realizada", body);
                 }
-                catch { }
+                catch (Exception emailEx)
+                {
+                    _logger.LogWarning(emailEx, "No se pudo enviar el correo de notificación de transferencia express.");
+                }
             }
-            catch
+            catch (Exception ex)
             {
+                _logger.LogError(ex, "Transferencia express revertida. Origen: {Source}, Destino: {Destination}, Monto: RD$ {Amount:N2}", dto.SourceAccountNumber, dto.DestinationAccountNumber, dto.Amount);
                 await _unitOfWork.RollbackAsync();
                 throw;
             }
@@ -195,6 +207,7 @@ namespace ArtemisBankingPro.Application.Services
                 await _transactionRepository.AddAsync(creditTransaction);
 
                 await _unitOfWork.CommitAsync();
+                _logger.LogInformation("Transferencia entre cuentas propias REALIZADA. Cliente: {ClientId}, Origen: {Source}, Destino: {Destination}, Monto: RD$ {Amount:N2}", clientId, dto.SourceAccountNumber, dto.DestinationAccountNumber, dto.Amount);
 
                 try
                 {
@@ -217,13 +230,15 @@ namespace ArtemisBankingPro.Application.Services
 
                     return new AccountResponseDto { IsSuccess = true, Message = "Transferencia realizada con éxito." };
                 }
-                catch
+                catch (Exception emailEx)
                 {
+                    _logger.LogWarning(emailEx, "No se pudo enviar el correo de notificación de transferencia entre cuentas propias.");
                     return new AccountResponseDto { IsSuccess = true, Message = "La transferencia fue realizada correctamente, pero no fue posible enviar el correo de notificación." };
                 }
             }
-            catch
+            catch (Exception ex)
             {
+                _logger.LogError(ex, "Transferencia entre cuentas propias revertida. Origen: {Source}, Destino: {Destination}, Monto: RD$ {Amount:N2}", dto.SourceAccountNumber, dto.DestinationAccountNumber, dto.Amount);
                 await _unitOfWork.RollbackAsync();
                 throw;
             }
@@ -245,6 +260,7 @@ namespace ArtemisBankingPro.Application.Services
                 };
                 await _transactionRepository.AddAsync(rejectedTransaction);
                 await _transactionRepository.SaveChangesAsync();
+                _logger.LogWarning("Transacción RECHAZADA. Cuenta: {Account}, Monto: RD$ {Amount:N2}, Razón: {Reason}", sourceAccountNumber, amount, reason);
             }
         }
     }

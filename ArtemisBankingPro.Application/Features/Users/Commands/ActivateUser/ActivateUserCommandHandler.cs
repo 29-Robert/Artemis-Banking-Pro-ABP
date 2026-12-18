@@ -1,3 +1,4 @@
+using ArtemisBankingPro.Application.Exceptions;
 using ArtemisBankingPro.Domain.Entities;
 using ArtemisBankingPro.Domain.Interfaces.Repositories;
 using MediatR;
@@ -11,23 +12,24 @@ namespace ArtemisBankingPro.Application.Features.Users.Commands.ActivateUser
         public async Task<bool> Handle(ActivateUserCommand request, CancellationToken cancellationToken)
         {
             var tokens = await tokenRepository.GetAllAsync();
-            var validToken = tokens.FirstOrDefault(t => t.Token == request.Token);
+            // Solo tokens de activación: un token de restablecimiento no debe poder activar la cuenta.
+            var validToken = tokens.FirstOrDefault(t => t.Token == request.Token && t.Type == ArtemisBankingPro.Domain.Enums.TokenType.Activacion);
 
             if (validToken == null)
-                throw new Exception("El token de activación es inválido o no existe.");
+                throw new BusinessException("El token de activación es inválido o no existe.");
 
             if (validToken.IsUsed)
-                throw new Exception("Este token ya fue utilizado anteriormente.");
+                throw new BusinessException("Este token ya fue utilizado anteriormente.");
 
             if (validToken.ExpirationDate < DateTime.UtcNow)
-                throw new Exception("El token de activación ha expirado. Solicite uno nuevo.");
+                throw new BusinessException("El token de activación ha expirado. Solicite uno nuevo.");
 
             var user = await userRepository.GetByIdAsync(validToken.UserId);
             if (user == null)
-                throw new Exception("Usuario no encontrado.");
+                throw new BusinessException("Usuario no encontrado.");
 
             if (user.IsActive)
-                throw new Exception("Esta cuenta ya ha sido activada.");
+                throw new BusinessException("Esta cuenta ya ha sido activada.");
 
             user.IsActive = true;
             await userRepository.UpdateAsync(user);

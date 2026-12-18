@@ -180,13 +180,20 @@ namespace ArtemisBankingPro.WebApp.Controllers
                 var command = new ResetPasswordCommand
                 {
                     Token = model.Token,
-                    NewPassword = model.Password
+                    NewPassword = model.Password,
+                    ConfirmPassword = model.ConfirmPassword
                 };
 
                 await mediator.Send(command);
 
                 TempData["SuccessMessage"] = "Su contraseña ha sido restablecida correctamente. Ya puede iniciar sesión.";
                 return RedirectToAction("Login");
+            }
+            catch (FluentValidation.ValidationException vex)
+            {
+                foreach (var error in vex.Errors)
+                    ModelState.AddModelError(string.Empty, error.ErrorMessage);
+                return View(model);
             }
             catch (Exception ex)
             {

@@ -174,5 +174,138 @@ namespace ArtemisBankingPro.Tests.Services
             await act.Should().ThrowAsync<Exception>()
                 .WithMessage("Ya tienes a este beneficiario registrado.");
         }
+
+        [Fact]
+        public async Task RemoveBeneficiaryAsync_ShouldThrow_WhenBeneficiaryBelongsToAnotherClient()
+        {
+            // Arrange: el beneficiario 7 es del cliente 2; el cliente 1 intenta eliminarlo
+            var beneficiary = new Beneficiary { Id = 7, ClientId = 2, BeneficiaryAccountNumber = "555555555" };
+            _mockBeneficiaryRepo.Setup(r => r.GetByIdAsync(7)).ReturnsAsync(beneficiary);
+
+            // Act
+            Func<Task> act = async () => await _service.RemoveBeneficiaryAsync(7, 1);
+
+            // Assert
+            await act.Should().ThrowAsync<Exception>().WithMessage("El beneficiario no existe.");
+            _mockBeneficiaryRepo.Verify(r => r.DeleteAsync(It.IsAny<Beneficiary>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task TransferToBeneficiaryAsync_ShouldThrow_WhenDestinationIsNotABeneficiary()
+        {
+            // Arrange: el cliente 1 no tiene registrada la cuenta destino como beneficiario
+            _mockBeneficiaryRepo.Setup(r => r.GetByClientAsync(1)).ReturnsAsync(new List<Beneficiary>());
+            var dto = new ArtemisBankingPro.Application.DTOs.Transactions.ExpressTransactionDto
+            {
+                SourceAccountNumber = "111111111",
+                DestinationAccountNumber = "222222222",
+                Amount = 100m
+            };
+
+            // Act
+            Func<Task> act = async () => await _service.TransferToBeneficiaryAsync(dto, 1);
+
+            // Assert
+            await act.Should().ThrowAsync<Exception>().WithMessage("*no está registrada como uno de sus beneficiarios*");
+            _mockUnitOfWork.Verify(u => u.BeginTransactionAsync(), Times.Never);
+        }
+
+        [Fact]
+        public async Task TransferToBeneficiaryAsync_ShouldThrow_WhenSourceAccountBelongsToAnotherClient()
+        {
+            // Arrange: la cuenta destino sí es beneficiaria, pero la cuenta origen es del cliente 99
+            _mockBeneficiaryRepo.Setup(r => r.GetByClientAsync(1))
+                .ReturnsAsync(new List<Beneficiary> { new Beneficiary { ClientId = 1, BeneficiaryAccountNumber = "222222222" } });
+            var foreignAcc = new SavingsAccount { AccountNumber = "999999999", Balance = 5000m, Status = AccountStatus.Activa, UserId = 99 };
+            _mockAccountRepo.Setup(r => r.GetByAccountNumberAsync("999999999")).ReturnsAsync(foreignAcc);
+            var dto = new ArtemisBankingPro.Application.DTOs.Transactions.ExpressTransactionDto
+            {
+                SourceAccountNumber = "999999999",
+                DestinationAccountNumber = "222222222",
+                Amount = 100m
+            };
+
+            // Act
+            Func<Task> act = async () => await _service.TransferToBeneficiaryAsync(dto, 1);
+
+            // Assert
+            await act.Should().ThrowAsync<Exception>().WithMessage("*no le pertenece*");
+            foreignAcc.Balance.Should().Be(5000m);
+            _mockUnitOfWork.Verify(u => u.CommitAsync(), Times.Never);
+            _mockUnitOfWork.Verify(u => u.RollbackAsync(), Times.Once);
+        }
+        private (SavingsAccount src, SavingsAccount tgt) SetupValidBeneficiaryTransfer(decimal sourceBalance = 1000m)
+        {
+            _mockBeneficiaryRepo.Setup(r => r.GetByClientAsync(1))
+                .ReturnsAsync(new List<Beneficiary> { new Beneficiary { ClientId = 1, BeneficiaryAccountNumber = "222222222" } });
+            var src = new SavingsAccount { AccountNumber = "111111111", Balance = sourceBalance, Status = AccountStatus.Activa, UserId = 1 };
+            var tgt = new SavingsAccount { AccountNumber = "222222222", Balance = 50m, Status = AccountStatus.Activa, UserId = 2 };
+            _mockAccountRepo.Setup(r => r.GetByAccountNumberAsync("111111111")).ReturnsAsync(src);
+            _mockAccountRepo.Setup(r => r.GetByAccountNumberAsync("222222222")).ReturnsAsync(tgt);
+            _mockUserRepo.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(new User { Id = 1, IsActive = true, Email = "a@test.com" });
+            _mockUserRepo.Setup(r => r.GetByIdAsync(2)).ReturnsAsync(new User { Id = 2, IsActive = true, Email = "b@test.com" });
+            return (src, tgt);
+        }
+
+        private static ArtemisBankingPro.Application.DTOs.Transactions.ExpressTransactionDto Dto(decimal amount) => new()
+        {
+            SourceAccountNumber = "111111111",
+            DestinationAccountNumber = "222222222",
+            Amount = amount
+        };
+
+        [Fact]
+        public async Task TransferToBeneficiaryAsync_Valid_MovesMoney_RecordsBothTransactions_AndCommits()
+        {
+            var (src, tgt) = SetupValidBeneficiaryTransfer();
+
+            await _service.TransferToBeneficiaryAsync(Dto(300m), 1);
+
+            src.Balance.Should().Be(700m);
+            tgt.Balance.Should().Be(350m);
+            _mockTransactionRepo.Verify(r => r.AddAsync(It.Is<Transaction>(t => t.AccountNumber == "111111111" && t.Type == TransactionType.Debito && t.Amount == 300m)), Times.Once);
+            _mockTransactionRepo.Verify(r => r.AddAsync(It.Is<Transaction>(t => t.AccountNumber == "222222222" && t.Type == TransactionType.Credito && t.Amount == 300m)), Times.Once);
+            _mockUnitOfWork.Verify(u => u.CommitAsync(), Times.Once);
+            _mockUnitOfWork.Verify(u => u.RollbackAsync(), Times.Never);
+        }
+
+        [Fact]
+        public async Task TransferToBeneficiaryAsync_InsufficientFunds_RollsBack_AndMovesNothing()
+        {
+            var (src, tgt) = SetupValidBeneficiaryTransfer(sourceBalance: 100m);
+
+            Func<Task> act = () => _service.TransferToBeneficiaryAsync(Dto(300m), 1);
+
+            await act.Should().ThrowAsync<Exception>().WithMessage("*Fondos insuficientes*");
+            src.Balance.Should().Be(100m);
+            tgt.Balance.Should().Be(50m);
+            _mockUnitOfWork.Verify(u => u.RollbackAsync(), Times.Once);
+            _mockUnitOfWork.Verify(u => u.CommitAsync(), Times.Never);
+        }
+
+        [Fact]
+        public async Task TransferToBeneficiaryAsync_EmailFailure_DoesNotUndoTransfer()
+        {
+            var (src, _) = SetupValidBeneficiaryTransfer();
+            _mockEmailService.Setup(e => e.SendNotificationEmailAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()))
+                .ThrowsAsync(new Exception("SMTP caído"));
+
+            await _service.TransferToBeneficiaryAsync(Dto(300m), 1);
+
+            src.Balance.Should().Be(700m);
+            _mockUnitOfWork.Verify(u => u.RollbackAsync(), Times.Never);
+        }
+
+        [Fact]
+        public async Task RemoveBeneficiaryAsync_OwnBeneficiary_IsDeleted()
+        {
+            var beneficiary = new Beneficiary { Id = 5, ClientId = 1, BeneficiaryAccountNumber = "222222222" };
+            _mockBeneficiaryRepo.Setup(r => r.GetByIdAsync(5)).ReturnsAsync(beneficiary);
+
+            await _service.RemoveBeneficiaryAsync(5, 1);
+
+            _mockBeneficiaryRepo.Verify(r => r.DeleteAsync(beneficiary), Times.Once);
+            _mockBeneficiaryRepo.Verify(r => r.SaveChangesAsync(), Times.Once);
+        }
     }
 }

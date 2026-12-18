@@ -99,8 +99,9 @@ namespace ArtemisBankingPro.Persistence.Repositories
 
         public async Task<decimal> GetTotalActiveDebtSystemWideAsync()
         {
+            // Solo tarjetas activas de clientes activos: el promedio se divide entre clientes activos.
             return await _dbContext.Set<CreditCard>()
-                .Where(c => c.Status == "Activa")
+                .Where(c => c.Status == "Activa" && c.Client != null && c.Client.IsActive)
                 .SumAsync(c => c.CurrentDebt);
         }
 

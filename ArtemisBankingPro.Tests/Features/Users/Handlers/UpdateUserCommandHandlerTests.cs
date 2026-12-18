@@ -34,7 +34,7 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
             _userRepositoryMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync((User)null);
             var command = new UpdateUserCommand { Id = 1 };
 
-            var ex = await Assert.ThrowsAsync<Exception>(() => _handler.Handle(command, CancellationToken.None));
+            var ex = await Assert.ThrowsAnyAsync<Exception>(() => _handler.Handle(command, CancellationToken.None));
             Assert.Contains("El usuario no fue encontrado", ex.Message);
         }
 
@@ -43,9 +43,10 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
         {
             var targetUser = new User { Id = 1, RoleId = 1, PasswordHash = "hash", FirstName = "Old", Email = "old@test.com" };
             _userRepositoryMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(targetUser);
+            _userRepositoryMock.Setup(r => r.GetAllAsync()).ReturnsAsync(new List<User> { targetUser });
 
             var command = new UpdateUserCommand { Id = 1, FirstName = "New", Email = "new@test.com" };
-            
+
             await _handler.Handle(command, CancellationToken.None);
 
             Assert.Equal("New", targetUser.FirstName);
@@ -53,6 +54,29 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
             Assert.Equal(1, targetUser.RoleId); // El rol no debe cambiar
             Assert.Equal("hash", targetUser.PasswordHash); // El hash tampoco
             _userRepositoryMock.Verify(r => r.SaveChangesAsync(), Times.Once);
+        }
+
+        [Fact]
+        public async Task Handle_UserNotFound_ThrowsKeyNotFoundException()
+        {
+            _userRepositoryMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync((User)null);
+
+            await Assert.ThrowsAsync<KeyNotFoundException>(() => _handler.Handle(new UpdateUserCommand { Id = 1 }, CancellationToken.None));
+        }
+
+        [Fact]
+        public async Task Handle_EmailUsedByAnotherUser_ThrowsConflictException()
+        {
+            var targetUser = new User { Id = 1, Username = "uno", Email = "uno@test.com", Cedula = "001" };
+            var otherUser = new User { Id = 2, Username = "dos", Email = "dos@test.com", Cedula = "002" };
+            _userRepositoryMock.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(targetUser);
+            _userRepositoryMock.Setup(r => r.GetAllAsync()).ReturnsAsync(new List<User> { targetUser, otherUser });
+
+            var command = new UpdateUserCommand { Id = 1, Username = "uno", Email = "dos@test.com", Cedula = "001" };
+
+            await Assert.ThrowsAsync<ArtemisBankingPro.Application.Exceptions.ConflictException>(() => _handler.Handle(command, CancellationToken.None));
+            Assert.Equal("uno@test.com", targetUser.Email);
+            _userRepositoryMock.Verify(r => r.SaveChangesAsync(), Times.Never);
         }
     }
 }

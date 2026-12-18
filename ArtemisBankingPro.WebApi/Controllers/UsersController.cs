@@ -1,4 +1,8 @@
+using ArtemisBankingPro.Application.DTOs.Users;
+using ArtemisBankingPro.Application.Exceptions;
 using ArtemisBankingPro.Application.Features.Users.Commands.CreateUser;
+using ArtemisBankingPro.Application.Features.Accounts.Queries;
+using ArtemisBankingPro.Domain.Enums;
 using ArtemisBankingPro.Application.Features.Users.Commands.ToggleUserStatus;
 using ArtemisBankingPro.Application.Features.Users.Commands.UpdateUser;
 using ArtemisBankingPro.Application.Features.Users.Queries;
@@ -67,20 +71,14 @@ namespace ArtemisBankingPro.WebApi.Controllers
         [HttpPost]
         [ProducesResponseType(StatusCodes.Status201Created)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
         public async Task<IActionResult> CreateUser([FromBody] CreateUserCommand command)
         {
-            if (command.RoleId == (int)ArtemisBankingPro.Domain.Enums.Roles.Comercio)
-                return BadRequest(new { Error = "Para crear un usuario comercio debe usar el endpoint /api/users/commerce/{commerceId}" });
+            if (command.RoleId == (int)Roles.Comercio)
+                throw new ArgumentException("Para crear un usuario comercio debe usar el endpoint /api/users/commerce/{commerceId}.");
 
-            try
-            {
-                var userId = await mediator.Send(command);
-                return CreatedAtAction(nameof(GetUserById), new { id = userId }, new { Message = "Usuario creado exitosamente.", UserId = userId });
-            }
-            catch (Exception ex)
-            {
-                return BadRequest(new { Error = ex.Message });
-            }
+            var userId = await mediator.Send(command);
+            return await CreatedUserResponse(userId);
         }
 
         /// <summary>
@@ -89,86 +87,101 @@ namespace ArtemisBankingPro.WebApi.Controllers
         [HttpPost("commerce/{commerceId}")]
         [ProducesResponseType(StatusCodes.Status201Created)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
         public async Task<IActionResult> CreateCommerceUser(int commerceId, [FromBody] CreateUserCommand command)
         {
-            try
-            {
-                command.RoleId = 4;
-                command.CommerceId = commerceId;
+            command.RoleId = (int)Roles.Comercio;
+            command.CommerceId = commerceId;
 
-                var userId = await mediator.Send(command);
-                return CreatedAtAction(nameof(GetUserById), new { id = userId }, new { Message = "Usuario de comercio creado exitosamente.", UserId = userId });
-            }
-            catch (Exception ex)
-            {
-                return BadRequest(new { Error = ex.Message });
-            }
+            var userId = await mediator.Send(command);
+            return await CreatedUserResponse(userId);
         }
 
         /// <summary>
-        /// Actualiza la información general de un usuario existente.
+        /// Actualiza la información general de un usuario existente (el rol no se modifica).
         /// </summary>
         [HttpPut("{id}")]
-        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
         public async Task<IActionResult> UpdateUser(int id, [FromBody] UpdateUserCommand command)
         {
             if (id != command.Id)
-                return BadRequest(new { Error = "El ID en la ruta no coincide con el ID del cuerpo." });
+                throw new ArgumentException("El ID en la ruta no coincide con el ID del cuerpo.");
 
-            try
-            {
-                await mediator.Send(command);
-                return Ok(new { Message = "Usuario actualizado exitosamente." });
-            }
-            catch (Exception ex)
-            {
-                return BadRequest(new { Error = ex.Message });
-            }
+            await mediator.Send(command);
+            return NoContent();
         }
 
         /// <summary>
-        /// Activa o desactiva el estado de acceso de un usuario.
+        /// Activa (status = true) o inactiva (status = false) un usuario.
         /// </summary>
         [HttpPatch("{id}/status")]
-        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
-        public async Task<IActionResult> ToggleStatus(int id)
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> UpdateStatus(int id, [FromBody] UpdateUserStatusDto request)
         {
-            var currentUserIdClaim = User.Claims.FirstOrDefault(c => c.Type == ClaimTypes.NameIdentifier)?.Value;
-            if (int.TryParse(currentUserIdClaim, out int currentUserId) && currentUserId == id)
-            {
-                return BadRequest(new { Error = "No puede cambiar su propio estado." });
-            }
+            if (request?.Status is null)
+                throw new ArgumentException("El campo status es requerido.");
 
-            try
-            {
-                var command = new ToggleUserStatusCommand { UserId = id };
-                var newState = await mediator.Send(command);
-                var statusText = newState ? "activado" : "inactivado";
-                return Ok(new { Message = $"Usuario {statusText} exitosamente." });
-            }
-            catch (Exception ex)
-            {
-                return BadRequest(new { Error = ex.Message });
-            }
+            var currentUserIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (int.TryParse(currentUserIdClaim, out int currentUserId) && currentUserId == id)
+                throw new ForbiddenAccessException("No puede cambiar su propio estado.");
+
+            await mediator.Send(new ToggleUserStatusCommand { UserId = id, Status = request.Status });
+            return NoContent();
         }
 
         /// <summary>
         /// Obtiene la información de un usuario por su identificador único.
         /// </summary>
         [HttpGet("{id}")]
-        [ProducesResponseType(StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(UserDetailResponseDto), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetUserById(int id)
         {
-            var query = new GetUserByIdQuery { Id = id };
-            var user = await mediator.Send(query);
+            var user = await mediator.Send(new GetUserByIdQuery { Id = id })
+                ?? throw new KeyNotFoundException("Usuario no encontrado.");
 
-            if (user == null)
-                return NotFound(new { Error = "Usuario no encontrado." });
+            var mainAccount = await mediator.Send(new GetPrincipalAccountByClientIdQuery { ClientId = user.Id });
 
-            return Ok(user);
+            // Se devuelve un DTO para no exponer PasswordHash ni datos internos de la entidad.
+            return Ok(new UserDetailResponseDto
+            {
+                Id = user.Id.ToString(),
+                UserName = user.Username,
+                Identification = user.Cedula,
+                FirstName = user.FirstName,
+                LastName = user.LastName,
+                Email = user.Email,
+                Role = ((Roles)user.RoleId).ToString(),
+                IsActive = user.IsActive,
+                CreatedAt = user.CreatedAt,
+                MainAccount = mainAccount is null ? null : new UserMainAccountDto
+                {
+                    AccountNumber = mainAccount.AccountNumber,
+                    Balance = mainAccount.Balance,
+                    IsPrincipal = mainAccount.IsPrincipal,
+                    Status = mainAccount.Status.ToString()
+                }
+            });
+        }
+
+        private async Task<IActionResult> CreatedUserResponse(int userId)
+        {
+            var user = await mediator.Send(new GetUserByIdQuery { Id = userId });
+            var body = new
+            {
+                id = userId.ToString(),
+                userName = user?.Username,
+                email = user?.Email,
+                role = user is null ? null : ((Roles)user.RoleId).ToString(),
+                isActive = user?.IsActive ?? false
+            };
+            return CreatedAtAction(nameof(GetUserById), new { id = userId }, body);
         }
     }
 }

@@ -69,7 +69,7 @@ namespace ArtemisBankingPro.Tests
         }
 
         [Fact]
-        public async Task CreateCommerce_WithDuplicateRnc_ShouldThrowInvalidOperationException()
+        public async Task CreateCommerce_WithDuplicateRnc_ShouldThrowConflictException()
         {
             // Arrange
             var db = GetInMemoryDbContext();
@@ -102,11 +102,11 @@ namespace ArtemisBankingPro.Tests
             };
 
             // Act & Assert
-            await Assert.ThrowsAsync<InvalidOperationException>(() => service.CreateCommerceAsync(dto));
+            await Assert.ThrowsAsync<ArtemisBankingPro.Application.Exceptions.ConflictException>(() => service.CreateCommerceAsync(dto));
         }
 
         [Fact]
-        public async Task CreateCommerce_WithDuplicateEmail_ShouldThrowInvalidOperationException()
+        public async Task CreateCommerce_WithDuplicateEmail_ShouldThrowConflictException()
         {
             // Arrange
             var db = GetInMemoryDbContext();
@@ -139,7 +139,7 @@ namespace ArtemisBankingPro.Tests
             };
 
             // Act & Assert
-            await Assert.ThrowsAsync<InvalidOperationException>(() => service.CreateCommerceAsync(dto));
+            await Assert.ThrowsAsync<ArtemisBankingPro.Application.Exceptions.ConflictException>(() => service.CreateCommerceAsync(dto));
         }
 
         [Fact]

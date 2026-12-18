@@ -71,8 +71,7 @@
                         var badgeClass = Model.Status switch
                         {
                             "Activo" => "bg-success",
-                            "Pagado" => "bg-secondary",
-                            "Vencido" => "bg-danger",
+                            "Completado" => "bg-secondary",
                             _ => "bg-warning text-dark"
                         };
                     }
@@ -151,6 +150,9 @@
                                             "Pendiente" => installment.IsLate
                                                             ? ("bg-danger", "Vencida")
                                                             : ("bg-warning text-dark", "Pendiente"),
+                                            "Parcial"   => installment.IsLate
+                                                            ? ("bg-danger", "Parcial (vencida)")
+                                                            : ("bg-info text-dark", "Parcialmente pagada"),
                                             _ => ("bg-secondary", installment.PaymentStatus)
                                         };
                                     }
