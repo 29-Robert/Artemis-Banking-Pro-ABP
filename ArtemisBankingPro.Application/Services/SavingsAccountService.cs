@@ -248,7 +248,7 @@ namespace ArtemisBankingPro.Application.Services
                 AnnualInterestRate = l.AnnualInterestRate,
                 Status = l.Status,
                 TotalAmountToPay = l.Installments != null ? l.Installments.Sum(i => i.PendingInstallmentAmount) : 0,
-                ClientPaymentStatus = l.Installments != null && l.Installments.Any(i => i.PaymentStatus == "Pendiente" && i.DueDate < DateTime.UtcNow) ? "Atrasado" : "Al día"
+                ClientPaymentStatus = l.Installments != null && l.Installments.Any(i => i.PaymentStatus != "Pagada" && i.DueDate < DateTime.UtcNow) ? "Atrasado" : "Al día"
             }).ToList();
 
             var cards = await _creditCardRepository.GetCardsByClientAsync(user.Id);
@@ -300,9 +300,10 @@ namespace ArtemisBankingPro.Application.Services
         public async Task ProcessCreditCardPaymentOwnAccountAsync(string sourceAccountNumber, string cardNumber, decimal amount, string clientId)
         {
             if (amount <= 0) throw new BusinessException("El monto a pagar debe ser mayor que cero.");
+            var ownerId = int.Parse(clientId);
 
             var account = await _accountRepository.GetByAccountNumberAsync(sourceAccountNumber);
-            if (account == null || account.UserId != int.Parse(clientId))
+            if (account == null || account.UserId != ownerId)
                 throw new BusinessException("La cuenta de ahorro de origen no existe o no le pertenece.");
 
             if (account.Status == AccountStatus.Cancelada)
@@ -311,23 +312,30 @@ namespace ArtemisBankingPro.Application.Services
             if (account.IsBlocked)
                 throw new BusinessException("La cuenta de ahorros seleccionada se encuentra bloqueada.");
 
-            if (account.Balance - account.BlockedAmount < amount)
-                throw new BusinessException("Fondos insuficientes en la cuenta de ahorro.");
-
             var user = await _userRepository.GetByIdAsync(account.UserId);
             if (user == null || !user.IsActive)
                 throw new BusinessException("El usuario de la cuenta no se encuentra activo.");
 
             var card = await _creditCardRepository.GetByCardNumberAsync(cardNumber);
-            if (card == null)
-                throw new BusinessException("La tarjeta de crédito no existe.");
+            if (card == null || card.ClientId != ownerId)
+                throw new BusinessException("La tarjeta de crédito no existe o no le pertenece.");
 
-            if (card.Status == "Cancelada")
-                throw new BusinessException("La tarjeta de crédito se encuentra cancelada.");
+            if (card.Status != "Activa")
+                throw new BusinessException("La tarjeta de crédito seleccionada no está activa.");
 
-            if (amount > card.CurrentDebt)
-                throw new BusinessException("No se permite sobrepagar la tarjeta. El monto máximo a pagar es de RD$ " + card.CurrentDebt.ToString("N2"));
+            if (card.CurrentDebt <= 0)
+                throw new BusinessException("La tarjeta seleccionada no tiene deuda pendiente.");
 
+            // Si el monto supera la deuda, solo se cobra la deuda: el excedente no se descuenta.
+            var appliedAmount = Math.Min(amount, card.CurrentDebt);
+
+            if (account.Balance - account.BlockedAmount < appliedAmount)
+            {
+                await RegisterRejectedPaymentAsync(sourceAccountNumber, appliedAmount, $"Pago de tarjeta de crédito propia {cardNumber[^4..]}: fondos insuficientes");
+                throw new BusinessException("No dispone del monto requerido en la cuenta seleccionada.");
+            }
+
+            amount = appliedAmount;
             card.CurrentDebt -= amount;
             account.Balance -= amount;
 
@@ -340,7 +348,7 @@ namespace ArtemisBankingPro.Application.Services
                 Type = TransactionType.Debito,
                 Amount = amount,
                 Status = TransactionStatus.Aprobada,
-                Description = $"Pago de tarjeta de crédito propia {cardNumber}",
+                Description = $"Pago de tarjeta de crédito propia {card.CardNumber[^4..]}",
                 CreatedAt = DateTime.UtcNow
             };
             await _transactionRepository.AddAsync(transaction);
@@ -352,7 +360,7 @@ namespace ArtemisBankingPro.Application.Services
             {
                 string body = $"Hola,\nSe ha realizado el pago de tu tarjeta de crédito desde tu cuenta propia.\n" +
                               $"Cuenta de ahorro: {sourceAccountNumber}\n" +
-                              $"Tarjeta de crédito: {cardNumber}\n" +
+                              $"Tarjeta de crédito: {cardNumber.MaskCardNumber()}\n" +
                               $"Monto pagado: RD$ {amount:N2}\n" +
                               $"Fecha: {DateTime.Now:dd/MM/yyyy HH:mm:ss}\n";
                 await _emailService.SendNotificationEmailAsync(user.Email ?? "soporte@artemisbanking.com", "Pago de Tarjeta de Crédito Realizado", body);
@@ -366,9 +374,10 @@ namespace ArtemisBankingPro.Application.Services
         public async Task ProcessLoanPaymentOwnAccountAsync(string sourceAccountNumber, string loanNumber, decimal amount, string clientId)
         {
             if (amount <= 0) throw new BusinessException("El monto a pagar debe ser mayor que cero.");
+            var ownerId = int.Parse(clientId);
 
             var account = await _accountRepository.GetByAccountNumberAsync(sourceAccountNumber);
-            if (account == null || account.UserId != int.Parse(clientId))
+            if (account == null || account.UserId != ownerId)
                 throw new BusinessException("La cuenta de ahorro de origen no existe o no le pertenece.");
 
             if (account.Status == AccountStatus.Cancelada)
@@ -377,25 +386,38 @@ namespace ArtemisBankingPro.Application.Services
             if (account.IsBlocked)
                 throw new BusinessException("La cuenta de ahorros seleccionada se encuentra bloqueada.");
 
-            if (account.Balance - account.BlockedAmount < amount)
-                throw new BusinessException("Fondos insuficientes en la cuenta de ahorro.");
-
             var user = await _userRepository.GetByIdAsync(account.UserId);
             if (user == null || !user.IsActive)
                 throw new BusinessException("El usuario de la cuenta no se encuentra activo.");
 
             var loan = await _loanRepository.GetByLoanNumberAsync(loanNumber);
-            if (loan == null)
-                throw new BusinessException("El préstamo no existe.");
+            if (loan == null || loan.ClientId != ownerId)
+                throw new BusinessException("El préstamo no existe o no le pertenece.");
 
-            if (loan.Status == "Cancelado" || loan.Status == "Pagado")
-                throw new BusinessException("El préstamo ya se encuentra cancelado o pagado.");
+            if (loan.Status != "Activo" && loan.Status != "Aprobado")
+                throw new BusinessException("El préstamo seleccionado no está activo.");
 
-            decimal remainingPayment = amount;
+            // Cuotas no saldadas (pendientes o parcialmente pagadas), de la más antigua a la más reciente.
             var pendingInstallments = loan.Installments
-                .Where(i => i.PaymentStatus == "Pendiente")
+                .Where(i => i.PaymentStatus != "Pagada" && i.PendingInstallmentAmount > 0)
                 .OrderBy(i => i.InstallmentNumber)
                 .ToList();
+
+            var remainingDebt = pendingInstallments.Sum(i => i.PendingInstallmentAmount);
+            if (remainingDebt <= 0)
+                throw new BusinessException("El préstamo seleccionado no tiene cuotas pendientes de pago.");
+
+            // Si el monto supera la deuda, solo se cobra la deuda: el excedente no se descuenta.
+            var appliedAmount = Math.Min(amount, remainingDebt);
+
+            if (account.Balance - account.BlockedAmount < appliedAmount)
+            {
+                await RegisterRejectedPaymentAsync(sourceAccountNumber, appliedAmount, $"Pago de préstamo propio {loanNumber}: fondos insuficientes");
+                throw new BusinessException("No dispone del monto requerido en la cuenta seleccionada.");
+            }
+
+            amount = appliedAmount;
+            decimal remainingPayment = appliedAmount;
 
             foreach (var installment in pendingInstallments)
             {
@@ -406,17 +428,19 @@ namespace ArtemisBankingPro.Application.Services
                     remainingPayment -= installment.PendingInstallmentAmount;
                     installment.PendingInstallmentAmount = 0;
                     installment.PaymentStatus = "Pagada";
+                    installment.IsLate = false;
                 }
                 else
                 {
                     installment.PendingInstallmentAmount -= remainingPayment;
+                    installment.PaymentStatus = "Parcial";
                     remainingPayment = 0;
                 }
             }
 
-            if (!loan.Installments.Any(i => i.PaymentStatus == "Pendiente"))
+            if (loan.Installments.All(i => i.PendingInstallmentAmount == 0))
             {
-                loan.Status = "Pagado";
+                loan.Status = "Completado";
             }
 
             await _loanRepository.UpdateAsync(loan);
@@ -451,6 +475,22 @@ namespace ArtemisBankingPro.Application.Services
             {
                 _logger.LogWarning(emailEx, "No se pudo enviar el correo de notificación de pago de préstamo.");
             }
+        }
+
+        // Registra el intento rechazado sin afectar balances (lo exige el enunciado para fondos insuficientes).
+        private async Task RegisterRejectedPaymentAsync(string accountNumber, decimal amount, string reason)
+        {
+            await _transactionRepository.AddAsync(new Transaction
+            {
+                AccountNumber = accountNumber,
+                Type = TransactionType.Debito,
+                Amount = amount,
+                Status = TransactionStatus.Rechazada,
+                Description = reason,
+                CreatedAt = DateTime.UtcNow
+            });
+            await _transactionRepository.SaveChangesAsync();
+            _logger.LogWarning("Pago RECHAZADO. Cuenta: {Account}, Monto: RD$ {Amount:N2}, Razón: {Reason}", accountNumber, amount, reason);
         }
 
         public async Task ProcessCashAdvanceAsync(string sourceAccountNumber, string cardNumber, decimal amount, string clientId)
@@ -497,7 +537,7 @@ namespace ArtemisBankingPro.Application.Services
                 Type = TransactionType.Credito,
                 Amount = amount,
                 Status = TransactionStatus.Aprobada,
-                Description = $"Avance de efectivo desde tarjeta {cardNumber}",
+                Description = $"Avance de efectivo desde tarjeta {cardNumber[^4..]}",
                 CreatedAt = DateTime.UtcNow
             };
             await _transactionRepository.AddAsync(transaction);
@@ -508,7 +548,7 @@ namespace ArtemisBankingPro.Application.Services
             try
             {
                 string body = $"Hola,\nSe ha procesado un avance de efectivo en tu tarjeta de crédito.\n" +
-                              $"Tarjeta afectada: {cardNumber}\n" +
+                              $"Tarjeta afectada: {cardNumber.MaskCardNumber()}\n" +
                               $"Monto depositado en cuenta de ahorros {sourceAccountNumber}: RD$ {amount:N2}\n" +
                               $"Comisión de avance cobrada (6.25%): RD$ {interest:N2}\n" +
                               $"Total cargado a la tarjeta: RD$ {totalCharge:N2}\n" +

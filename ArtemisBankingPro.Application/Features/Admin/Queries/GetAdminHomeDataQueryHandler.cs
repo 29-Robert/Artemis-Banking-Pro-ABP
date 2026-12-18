@@ -33,6 +33,14 @@ namespace ArtemisBankingPro.Application.Features.Admin.Queries
             _creditCardRepository = creditCardRepository;
         }
 
+        private static readonly string[] PaymentDescriptionPrefixes =
+        {
+            "PAGO A TARJETA",              // cajero
+            "PAGO A PRÉSTAMO",             // cajero
+            "Pago de tarjeta de crédito",  // cliente desde su cuenta
+            "Pago de préstamo"             // cliente desde su cuenta
+        };
+
         public async Task<AdminHomeIndicatorsDto> Handle(GetAdminHomeDataQuery request, CancellationToken cancellationToken)
         {
             var today = DateTime.UtcNow.Date;
@@ -43,10 +51,12 @@ namespace ArtemisBankingPro.Application.Features.Admin.Queries
             var totalTransactionsHistorical = transactions.Count;
             var totalTransactionsToday = transactions.Count(t => t.CreatedAt.Date == today);
 
+            // Pagos = abonos a tarjetas de crédito y préstamos, hechos por el cajero o por el cliente.
+            // No cuentan depósitos, retiros, transferencias ni avances de efectivo.
             bool IsPayment(Transaction t) =>
                 t.Type == TransactionType.Debito &&
-                (t.Description.StartsWith("PAGO A TARJETA", StringComparison.OrdinalIgnoreCase) ||
-                 t.Description.StartsWith("PAGO A PRÉSTAMO", StringComparison.OrdinalIgnoreCase));
+                t.Description != null &&
+                PaymentDescriptionPrefixes.Any(p => t.Description.StartsWith(p, StringComparison.OrdinalIgnoreCase));
 
             var totalPaymentsHistorical = transactions.Count(IsPayment);
             var totalPaymentsToday = transactions.Count(t => IsPayment(t) && t.CreatedAt.Date == today);

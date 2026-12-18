@@ -29,11 +29,10 @@ namespace ArtemisBankingPro.Application.Features.Users.Queries
 
             foreach (var client in activeClients)
             {
-                var loans = await loanRepository.GetLoansByClientAsync(client.Id);
-                var activeLoansDebt = loans.Where(l => l.Status == "Activo" || l.Status == "Aprobado").Sum(l => l.CapitalAmount);
-
-                var cards = await creditCardRepository.GetCardsByClientAsync(client.Id);
-                var activeCardsDebt = cards.Where(c => c.Status == "Activa").Sum(c => c.CurrentDebt);
+                // Deuda pendiente: cuotas sin pagar de préstamos activos + deuda de tarjetas activas
+                // (el capital original del préstamo no es lo que el cliente debe hoy).
+                var activeLoansDebt = await loanRepository.GetTotalActiveDebtByClientAsync(client.Id);
+                var activeCardsDebt = await creditCardRepository.GetTotalActiveDebtByClientAsync(client.Id);
 
                 decimal totalDebt = activeLoansDebt + activeCardsDebt;
 
