@@ -646,7 +646,7 @@ namespace ArtemisBankingPro.Persistence.Migrations
                     b.HasOne("ArtemisBankingPro.Domain.Entities.CreditCard", "CreditCard")
                         .WithMany("Consumptions")
                         .HasForeignKey("CreditCardId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Commerce");

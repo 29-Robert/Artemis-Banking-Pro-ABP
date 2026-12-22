@@ -12,6 +12,8 @@ builder.Host.UseSerilog((context, configuration) => configuration
     .Enrich.FromLogContext()
     // UseSerilogRequestLogging ya registra una línea por solicitud: se reduce el ruido del framework.
     .MinimumLevel.Override("Microsoft.AspNetCore", Serilog.Events.LogEventLevel.Warning)
+    // GlobalExceptionHandler ya registra cada excepción con su nivel: se evita el duplicado del framework.
+    .MinimumLevel.Override("Microsoft.AspNetCore.Diagnostics.ExceptionHandlerMiddleware", Serilog.Events.LogEventLevel.Fatal)
     .WriteTo.Console()
     .WriteTo.File("Logs/artemis_log-.txt", rollingInterval: RollingInterval.Day,
         outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] [{CorrelationId}] {UserName} ({Role}) {Endpoint} - {Message:lj}{NewLine}{Exception}"));
@@ -68,6 +70,9 @@ app.UseRouting();
 app.UseAuthentication();
 app.UseRequestLogContext();
 app.UseSerilogRequestLogging();
+// Dentro del registro de solicitudes: así el log muestra el código real (400, 403...) y no 500.
+// El de arriba queda para los errores que ocurran antes de este punto.
+app.UseExceptionHandler("/Home/Error");
 app.UseAuthorization();
 
 app.MapControllerRoute(
