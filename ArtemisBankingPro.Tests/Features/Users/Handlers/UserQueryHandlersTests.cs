@@ -38,7 +38,7 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
         {
             Seed(NewUser(1, Roles.Administrador, daysAgo: 5), NewUser(2, Roles.Cliente, daysAgo: 1),
                  NewUser(3, Roles.Comercio), NewUser(4, Roles.Cajero, daysAgo: 3));
-            var handler = new GetAllUsersQueryHandler(_users.Object, TestMapper.Create());
+            var handler = new GetAllUsersQueryHandler(new ArtemisBankingPro.Application.Services.GenericService<User>(_users.Object), TestMapper.Create());
 
             var result = await handler.Handle(new GetAllUsersQuery(), CancellationToken.None);
 
@@ -54,7 +54,7 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
         public async Task GetAllUsers_RoleFilter_ReturnsOnlyThatRole(string role, int roleId)
         {
             Seed(NewUser(1, Roles.Administrador), NewUser(2, Roles.Cajero), NewUser(3, Roles.Cliente), NewUser(4, Roles.Cliente));
-            var handler = new GetAllUsersQueryHandler(_users.Object, TestMapper.Create());
+            var handler = new GetAllUsersQueryHandler(new ArtemisBankingPro.Application.Services.GenericService<User>(_users.Object), TestMapper.Create());
 
             var result = await handler.Handle(new GetAllUsersQuery { RoleFilter = role }, CancellationToken.None);
 
@@ -66,7 +66,7 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
         public async Task GetAllUsers_Paginates()
         {
             Seed(Enumerable.Range(1, 25).Select(i => NewUser(i, Roles.Cliente, daysAgo: i)).ToArray());
-            var handler = new GetAllUsersQueryHandler(_users.Object, TestMapper.Create());
+            var handler = new GetAllUsersQueryHandler(new ArtemisBankingPro.Application.Services.GenericService<User>(_users.Object), TestMapper.Create());
 
             var result = await handler.Handle(new GetAllUsersQuery { Page = 2, PageSize = 10 }, CancellationToken.None);
 
@@ -80,7 +80,7 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
         public async Task GetAllUsers_NoUsers_ReturnsOnePageEmpty()
         {
             Seed();
-            var handler = new GetAllUsersQueryHandler(_users.Object, TestMapper.Create());
+            var handler = new GetAllUsersQueryHandler(new ArtemisBankingPro.Application.Services.GenericService<User>(_users.Object), TestMapper.Create());
 
             var result = await handler.Handle(new GetAllUsersQuery(), CancellationToken.None);
 

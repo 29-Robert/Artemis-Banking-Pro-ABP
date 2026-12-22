@@ -9,6 +9,5 @@ namespace ArtemisBankingPro.Application.DTOs.Beneficiaries
     public class CreateBeneficiaryDto
     {
         public string AccountNumber { get; set; }
-        public string Alias { get; set; }
     }
 }

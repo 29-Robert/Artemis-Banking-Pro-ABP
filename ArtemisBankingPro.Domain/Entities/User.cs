@@ -15,6 +15,11 @@ namespace ArtemisBankingPro.Domain.Entities
         public bool IsActive { get; set; }
         public DateTime? LastLoginAt { get; set; }
 
+        // ASP.NET Identity: cambia con la contraseña o el estado y así invalida las sesiones abiertas.
+        public string? SecurityStamp { get; set; }
+        public int AccessFailedCount { get; set; }
+        public DateTimeOffset? LockoutEnd { get; set; }
+
         public Role Role { get; set; }
         public ICollection<ConfirmationToken> ConfirmationTokens { get; set; }
         public ICollection<SavingsAccount> SavingsAccounts { get; set; }

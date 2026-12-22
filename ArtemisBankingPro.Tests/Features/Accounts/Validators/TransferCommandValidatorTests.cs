@@ -44,7 +44,7 @@ namespace ArtemisBankingPro.Tests.Features.Accounts.Validators
             };
             var result = _validator.TestValidate(command);
             result.ShouldHaveValidationErrorFor(x => x.DestinationAccountNumber)
-                  .WithErrorMessage("La cuenta de origen y destino no pueden ser la misma.");
+                  .WithErrorMessage("La cuenta de origen y la cuenta de destino no pueden ser la misma.");
         }
 
         [Theory]

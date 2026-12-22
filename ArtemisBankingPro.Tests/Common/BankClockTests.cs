@@ -6,6 +6,10 @@ namespace ArtemisBankingPro.Tests.Common
     public class BankClockTests
     {
         [Fact]
+        public void ToLocal_RestaCuatroHoras() =>
+            Assert.Equal(new DateTime(2026, 12, 21, 22, 30, 0), BankClock.ToLocal(new DateTime(2026, 12, 22, 2, 30, 0)));
+
+        [Fact]
         public void TodayUtcRange_StartsAtLocalMidnight_FourHoursAfterUtcMidnight()
         {
             var (start, end) = BankClock.TodayUtcRange(new DateTime(2026, 3, 10, 15, 0, 0, DateTimeKind.Utc));

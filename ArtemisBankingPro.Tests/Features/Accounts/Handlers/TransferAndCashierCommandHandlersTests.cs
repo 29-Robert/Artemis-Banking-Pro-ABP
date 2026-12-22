@@ -80,6 +80,39 @@ namespace ArtemisBankingPro.Tests.Features.Accounts.Handlers
             _transactions.Verify(s => s.ExpressTransactionAsync(It.IsAny<ExpressTransactionDto>(), It.IsAny<int>()), Times.Never);
         }
 
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task Preview_GoesToTheRightService(bool isBeneficiary)
+        {
+            await new PreviewTransferCommandHandler(_transactions.Object, _beneficiaries.Object).Handle(
+                new PreviewTransferCommand { IsBeneficiary = isBeneficiary, ClientId = 10, Amount = 50, RegisterRejection = true }, CancellationToken.None);
+
+            _beneficiaries.Verify(s => s.PreviewTransferAsync(It.Is<ExpressTransactionDto>(d => d.Amount == 50), 10, true), isBeneficiary ? Times.Once : Times.Never);
+            _transactions.Verify(s => s.PreviewExpressAsync(It.Is<ExpressTransactionDto>(d => d.Amount == 50), 10, true), isBeneficiary ? Times.Never : Times.Once);
+        }
+
+        [Fact]
+        public async Task Preview_OwnAccount_GoesToOwnAccountValidation()
+        {
+            await new PreviewTransferCommandHandler(_transactions.Object, _beneficiaries.Object).Handle(
+                new PreviewTransferCommand { IsOwnAccount = true, ClientId = 10, Amount = 50 }, CancellationToken.None);
+
+            _transactions.Verify(s => s.PreviewOwnAccountAsync(It.Is<OwnAccountTransferDto>(d => d.Amount == 50), 10, false), Times.Once);
+            _transactions.VerifyNoOtherCalls();
+        }
+
+        [Fact]
+        public async Task Express_EmailWarning_IsReturnedToTheScreen()
+        {
+            _transactions.Setup(s => s.ExpressTransactionAsync(It.IsAny<ExpressTransactionDto>(), 10)).ReturnsAsync("aviso");
+
+            var result = await Transfer().Handle(new TransferCommand { ClientId = "10", Amount = 50 }, CancellationToken.None);
+
+            Assert.True(result.Approved);
+            Assert.Equal("aviso", result.WarningMessage);
+        }
+
         [Fact]
         public async Task Express_GoesToTransactionService_WithClientId()
         {
@@ -139,9 +172,9 @@ namespace ArtemisBankingPro.Tests.Features.Accounts.Handlers
         public async Task CreateBeneficiary_DelegatesWithClientId()
         {
             await new CreateBeneficiaryCommandHandler(_beneficiaries.Object).Handle(
-                new CreateBeneficiaryCommand { ClientId = 10, AccountNumber = "222222222", Alias = "Mamá" }, CancellationToken.None);
+                new CreateBeneficiaryCommand { ClientId = 10, AccountNumber = "222222222" }, CancellationToken.None);
 
-            _beneficiaries.Verify(s => s.AddBeneficiaryAsync(10, It.Is<CreateBeneficiaryDto>(d => d.AccountNumber == "222222222" && d.Alias == "Mamá")), Times.Once);
+            _beneficiaries.Verify(s => s.AddBeneficiaryAsync(10, It.Is<CreateBeneficiaryDto>(d => d.AccountNumber == "222222222")), Times.Once);
         }
     }
 }

@@ -1,4 +1,5 @@
 using ArtemisBankingPro.Application.DTOs.Beneficiaries;
+using ArtemisBankingPro.Application.Exceptions;
 using ArtemisBankingPro.Application.Interfaces.Repositories;
 using ArtemisBankingPro.Application.Interfaces.Services;
 using ArtemisBankingPro.Application.Services;
@@ -50,8 +51,7 @@ namespace ArtemisBankingPro.Tests.Services
             int clientId = 1;
             var dto = new CreateBeneficiaryDto
             {
-                AccountNumber = "987654321",
-                Alias = "My Friend"
+                AccountNumber = "987654321"
             };
 
             var targetAccount = new SavingsAccount
@@ -74,7 +74,7 @@ namespace ArtemisBankingPro.Tests.Services
             // Assert
             result.Should().NotBeNull();
             result.AccountNumber.Should().Be("987654321");
-            result.Alias.Should().Be("My Friend");
+            (result.FirstName, result.LastName).Should().Be(("Friend", "User"));
 
             _mockBeneficiaryRepo.Verify(r => r.AddAsync(It.IsAny<Beneficiary>()), Times.Once);
             _mockBeneficiaryRepo.Verify(r => r.SaveChangesAsync(), Times.Once);
@@ -87,8 +87,7 @@ namespace ArtemisBankingPro.Tests.Services
             int clientId = 1;
             var dto = new CreateBeneficiaryDto
             {
-                AccountNumber = "111111111",
-                Alias = "My Self"
+                AccountNumber = "111111111"
             };
 
             var targetAccount = new SavingsAccount
@@ -106,7 +105,7 @@ namespace ArtemisBankingPro.Tests.Services
 
             // Assert
             await act.Should().ThrowAsync<Exception>()
-                .WithMessage("No puedes agregarte a ti mismo como beneficiario.");
+                .WithMessage("No puede agregar una cuenta propia como beneficiario. Utilice la opción Transferencia para mover fondos entre sus cuentas.");
 
             _mockBeneficiaryRepo.Verify(r => r.AddAsync(It.IsAny<Beneficiary>()), Times.Never);
         }
@@ -118,8 +117,7 @@ namespace ArtemisBankingPro.Tests.Services
             int clientId = 1;
             var dto = new CreateBeneficiaryDto
             {
-                AccountNumber = "987654321",
-                Alias = "My Friend"
+                AccountNumber = "987654321"
             };
 
             var targetAccount = new SavingsAccount
@@ -137,7 +135,7 @@ namespace ArtemisBankingPro.Tests.Services
 
             // Assert
             await act.Should().ThrowAsync<Exception>()
-                .WithMessage("La cuenta del beneficiario se encuentra cancelada.");
+                .WithMessage("No puede agregar una cuenta cancelada como beneficiario.");
         }
 
         [Fact]
@@ -147,8 +145,7 @@ namespace ArtemisBankingPro.Tests.Services
             int clientId = 1;
             var dto = new CreateBeneficiaryDto
             {
-                AccountNumber = "987654321",
-                Alias = "My Friend"
+                AccountNumber = "987654321"
             };
 
             var targetAccount = new SavingsAccount
@@ -172,7 +169,7 @@ namespace ArtemisBankingPro.Tests.Services
 
             // Assert
             await act.Should().ThrowAsync<Exception>()
-                .WithMessage("Ya tienes a este beneficiario registrado.");
+                .WithMessage("Esta cuenta ya se encuentra registrada como beneficiario.");
         }
 
         [Fact]
@@ -243,7 +240,7 @@ namespace ArtemisBankingPro.Tests.Services
             _mockAccountRepo.Setup(r => r.GetByAccountNumberAsync("111111111")).ReturnsAsync(src);
             _mockAccountRepo.Setup(r => r.GetByAccountNumberAsync("222222222")).ReturnsAsync(tgt);
             _mockUserRepo.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(new User { Id = 1, IsActive = true, Email = "a@test.com" });
-            _mockUserRepo.Setup(r => r.GetByIdAsync(2)).ReturnsAsync(new User { Id = 2, IsActive = true, Email = "b@test.com" });
+            _mockUserRepo.Setup(r => r.GetByIdAsync(2)).ReturnsAsync(new User { Id = 2, IsActive = true, Email = "b@test.com", FirstName = "Berta", LastName = "Peña" });
             return (src, tgt);
         }
 
@@ -276,11 +273,12 @@ namespace ArtemisBankingPro.Tests.Services
 
             Func<Task> act = () => _service.TransferToBeneficiaryAsync(Dto(300m), 1);
 
-            await act.Should().ThrowAsync<Exception>().WithMessage("*Fondos insuficientes*");
+            await act.Should().ThrowAsync<Exception>().WithMessage("No dispone de fondos suficientes para realizar esta transacción.");
             src.Balance.Should().Be(100m);
             tgt.Balance.Should().Be(50m);
             _mockUnitOfWork.Verify(u => u.RollbackAsync(), Times.Once);
             _mockUnitOfWork.Verify(u => u.CommitAsync(), Times.Never);
+            VerifyRejectedOnce();
         }
 
         [Fact]
@@ -290,10 +288,66 @@ namespace ArtemisBankingPro.Tests.Services
             _mockEmailService.Setup(e => e.SendNotificationEmailAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()))
                 .ThrowsAsync(new Exception("SMTP caído"));
 
-            await _service.TransferToBeneficiaryAsync(Dto(300m), 1);
+            var warning = await _service.TransferToBeneficiaryAsync(Dto(300m), 1);
 
+            warning.Should().Be("La transacción fue realizada correctamente, pero no fue posible enviar una o más notificaciones por correo.");
             src.Balance.Should().Be(700m);
             _mockUnitOfWork.Verify(u => u.RollbackAsync(), Times.Never);
+        }
+
+        private void VerifyRejectedOnce() =>
+            _mockTransactionRepo.Verify(r => r.AddAsync(It.Is<Transaction>(t =>
+                t.AccountNumber == "111111111" && t.Status == TransactionStatus.Rechazada &&
+                t.Amount == 300m && t.RelatedEntity == "222222222")), Times.Once);
+
+        [Fact]
+        public async Task TransferToBeneficiaryAsync_NotifiesSenderAndRecipient_AndRecordsBothSides()
+        {
+            SetupValidBeneficiaryTransfer();
+
+            var warning = await _service.TransferToBeneficiaryAsync(Dto(300m), 1);
+
+            warning.Should().BeNull();
+            _mockEmailService.Verify(e => e.SendNotificationEmailAsync("a@test.com", "Transacción realizada a la cuenta 2222", It.Is<string>(b => b.Contains("300.00") && !b.Contains("222222222"))), Times.Once);
+            _mockEmailService.Verify(e => e.SendNotificationEmailAsync("b@test.com", "Transacción enviada desde la cuenta 1111", It.Is<string>(b => b.Contains("300.00") && !b.Contains("111111111"))), Times.Once);
+            _mockTransactionRepo.Verify(r => r.AddAsync(It.Is<Transaction>(t => t.AccountNumber == "111111111" && t.RelatedEntity == "222222222")), Times.Once);
+            _mockTransactionRepo.Verify(r => r.AddAsync(It.Is<Transaction>(t => t.AccountNumber == "222222222" && t.RelatedEntity == "111111111")), Times.Once);
+        }
+
+        [Fact]
+        public async Task PreviewTransferAsync_Valid_ReturnsHolder_AndMovesNothing()
+        {
+            var (src, _) = SetupValidBeneficiaryTransfer();
+
+            var preview = await _service.PreviewTransferAsync(Dto(300m), 1, registerRejection: true);
+
+            preview.DestinationHolderFullName.Should().Be("Berta Peña");
+            src.Balance.Should().Be(1000m);
+            _mockTransactionRepo.Verify(r => r.AddAsync(It.IsAny<Transaction>()), Times.Never);
+        }
+
+        [Theory]
+        [InlineData(true, 1)]
+        [InlineData(false, 0)]
+        public async Task PreviewTransferAsync_InsufficientFunds_RegistersRejectionOnlyWhenAsked(bool register, int expected)
+        {
+            SetupValidBeneficiaryTransfer(sourceBalance: 100m);
+
+            Func<Task> act = () => _service.PreviewTransferAsync(Dto(300m), 1, register);
+
+            await act.Should().ThrowAsync<BusinessException>().WithMessage("No dispone de fondos suficientes para realizar esta transacción.");
+            _mockTransactionRepo.Verify(r => r.AddAsync(It.Is<Transaction>(t => t.Status == TransactionStatus.Rechazada)), Times.Exactly(expected));
+        }
+
+        [Fact]
+        public async Task PreviewTransferAsync_CancelledBeneficiaryAccount_IsNotAvailable()
+        {
+            var (_, tgt) = SetupValidBeneficiaryTransfer();
+            tgt.Status = AccountStatus.Cancelada;
+
+            Func<Task> act = () => _service.PreviewTransferAsync(Dto(300m), 1, registerRejection: true);
+
+            await act.Should().ThrowAsync<BusinessException>().WithMessage("La cuenta del beneficiario no se encuentra disponible.");
         }
 
         [Fact]

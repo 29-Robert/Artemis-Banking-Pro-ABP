@@ -59,19 +59,15 @@ namespace ArtemisBankingPro.Application.Features.Accounts.Commands
                 Amount = request.Amount
             };
 
-            if (request.IsBeneficiary)
-            {
-                await beneficiaryService.TransferToBeneficiaryAsync(expressDto, clientId);
-            }
-            else
-            {
-                await transactionService.ExpressTransactionAsync(expressDto, clientId);
-            }
+            var emailWarning = request.IsBeneficiary
+                ? await beneficiaryService.TransferToBeneficiaryAsync(expressDto, clientId)
+                : await transactionService.ExpressTransactionAsync(expressDto, clientId);
 
             return new TransactionResponseDto
             {
                 Approved = true,
                 AppliedAmount = request.Amount,
+                WarningMessage = emailWarning,
                 DateTime = DateTime.UtcNow
             };
         }

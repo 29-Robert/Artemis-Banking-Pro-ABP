@@ -19,8 +19,8 @@ namespace ArtemisBankingPro.Application.Features.Users.Commands.CreateUser
 {
     public class CreateUserCommandHandler(
         IGenericRepository<User> userRepository,
+        IIdentityService identityService,
         IGenericRepository<SavingsAccount> accountRepository,
-        IGenericRepository<ConfirmationToken> tokenRepository,
         IGenericRepository<DomainTransaction> transactionRepository,
         IGenericRepository<Commerce> commerceRepository,
         IEmailService emailService,
@@ -50,12 +50,11 @@ namespace ArtemisBankingPro.Application.Features.Users.Commands.CreateUser
             }
 
             var user = mapper.Map<User>(request);
-            user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password);
             user.IsActive = false;
 
             using var transaction = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled);
-            var newUser = await userRepository.AddAsync(user);
-            await userRepository.SaveChangesAsync();
+            await identityService.CreateAsync(user, request.Password);
+            var newUser = user;
 
             if (newUser.RoleId == (int)ArtemisBankingPro.Domain.Enums.Roles.Cliente || newUser.RoleId == (int)ArtemisBankingPro.Domain.Enums.Roles.Comercio)
             {
@@ -96,18 +95,7 @@ namespace ArtemisBankingPro.Application.Features.Users.Commands.CreateUser
                 }
             }
 
-            var activationToken = Guid.NewGuid().ToString();
-            var confirmationToken = new ConfirmationToken
-            {
-                UserId = newUser.Id,
-                Token = activationToken,
-                Type = TokenType.Activacion,
-                ExpirationDate = DateTime.UtcNow.AddHours(24),
-                IsUsed = false
-            };
-
-            await tokenRepository.AddAsync(confirmationToken);
-            await tokenRepository.SaveChangesAsync();
+            var activationToken = await identityService.GenerateActivationTokenAsync(newUser);
 
             transaction.Complete();
 

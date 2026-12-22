@@ -49,9 +49,9 @@ namespace ArtemisBankingPro.WebApp.Mappings
                 .ForMember(dest => dest.CashierId, opt => opt.Ignore());
 
             CreateMap<CreateBeneficiaryViewModel, CreateBeneficiaryCommand>();
-            CreateMap<CreditCardPaymentViewModel, PayCreditCardOwnAccountCommand>()
+            CreateMap<ClientCardPaymentViewModel, PayCreditCardOwnAccountCommand>()
                 .ForMember(dest => dest.SourceAccountNumber, opt => opt.MapFrom(src => src.SourceAccountNumber))
-                .ForMember(dest => dest.CardNumber, opt => opt.MapFrom(src => src.CardNumber))
+                .ForMember(dest => dest.CardNumber, opt => opt.Ignore())
                 .ForMember(dest => dest.Amount, opt => opt.MapFrom(src => src.Amount))
                 .ForMember(dest => dest.UserId, opt => opt.Ignore());
             CreateMap<LoanPaymentViewModel, PayLoanOwnAccountCommand>()
@@ -66,7 +66,7 @@ namespace ArtemisBankingPro.WebApp.Mappings
 
             CreateMap<CashAdvanceViewModel, CashAdvanceCommand>()
                 .ForMember(dest => dest.SourceAccountNumber, opt => opt.MapFrom(src => src.SourceAccountNumber))
-                .ForMember(dest => dest.CardNumber, opt => opt.MapFrom(src => src.CardNumber))
+                .ForMember(dest => dest.CardNumber, opt => opt.Ignore())
                 .ForMember(dest => dest.Amount, opt => opt.MapFrom(src => src.Amount))
                 .ForMember(dest => dest.UserId, opt => opt.Ignore());
 

@@ -1,3 +1,4 @@
+using ArtemisBankingPro.Application.Interfaces.Services;
 using System.Collections.Generic;
 using ArtemisBankingPro.Application.Features.Users.Commands.ToggleUserStatus;
 using ArtemisBankingPro.Domain.Entities;
@@ -13,12 +14,14 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
     public class ToggleUserStatusCommandHandlerTests
     {
         private readonly Mock<IGenericRepository<User>> _userRepositoryMock;
+        private readonly Mock<IIdentityService> _identityMock = new();
         private readonly ToggleUserStatusCommandHandler _handler;
 
         public ToggleUserStatusCommandHandlerTests()
         {
             _userRepositoryMock = new Mock<IGenericRepository<User>>();
-            _handler = new ToggleUserStatusCommandHandler(_userRepositoryMock.Object);
+            _handler = new ToggleUserStatusCommandHandler(_userRepositoryMock.Object, _identityMock.Object);
+            _identityMock.Setup(i => i.SetActiveAsync(It.IsAny<User>(), It.IsAny<bool>())).Callback<User, bool>((u, active) => u.IsActive = active).Returns(Task.CompletedTask);
         }
 
         [Fact]
@@ -35,8 +38,7 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
 
             // Assert
             Assert.False(user.IsActive); // Toggled from true to false
-            _userRepositoryMock.Verify(r => r.UpdateAsync(user), Times.Once);
-            _userRepositoryMock.Verify(r => r.SaveChangesAsync(), Times.Once);
+            _identityMock.Verify(i => i.SetActiveAsync(user, false), Times.Once);
         }
 
         [Fact]

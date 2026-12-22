@@ -1,5 +1,6 @@
 using ArtemisBankingPro.Domain.Enums;
 using ArtemisBankingPro.Application.DTOs.HermesPay;
+using ArtemisBankingPro.Application.Exceptions;
 using ArtemisBankingPro.Application.Features.Commerces.Queries;
 using ArtemisBankingPro.Application.Features.HermesPay.Commands;
 using ArtemisBankingPro.Application.Features.HermesPay.Queries;
@@ -33,7 +34,6 @@ namespace ArtemisBankingPro.WebApi.Controllers
         /// </summary>
         [HttpPost("process-payment/{commerceId}")]
         [ProducesResponseType(typeof(TransactionResponseDto), StatusCodes.Status200OK)]
-        [ProducesResponseType(typeof(TransactionResponseDto), StatusCodes.Status422UnprocessableEntity)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
@@ -83,7 +83,8 @@ namespace ArtemisBankingPro.WebApi.Controllers
 
             if (result.Status == ArtemisBankingPro.Domain.Enums.TransactionStatus.Rechazada)
             {
-                return UnprocessableEntity(result);
+                // El intento ya quedó registrado como RECHAZADA; el manejador global responde 400 con el motivo.
+                throw new BusinessException(result.ErrorMessage ?? "El pago fue rechazado.");
             }
 
             return Ok(result);

@@ -104,9 +104,8 @@
                                     @{
                                         var payBadge = loan.ClientPaymentStatus switch
                                         {
-                                            "AlDia" => ("bg-success", "Al día"),
-                                            "Atrasado" => ("bg-warning text-dark", "Atrasado"),
-                                            "EnMora" => ("bg-danger", "En mora"),
+                                            "Al día" => ("bg-success", "Al día"),
+                                            "En mora" => ("bg-danger", "En mora"),
                                             _ => ("bg-secondary", loan.ClientPaymentStatus)
                                         };
                                     }

@@ -15,6 +15,13 @@
         <div class="alert alert-danger mt-2">@TempData["ErrorMessage"]</div>
     }
 
+    @if (!Model.Accounts.Any() && !Model.CreditCards.Any() && !Model.Loans.Any())
+    {
+        <div class="alert alert-info mt-3">No posee productos financieros activos.</div>
+    }
+
+    @if (Model.Accounts.Any())
+    {
     <!-- Cuentas de Ahorro -->
     <div class="card mb-4 mt-3 border-0 shadow-sm">
         <div class="card-header bg-success text-white">
@@ -46,7 +53,10 @@
             </table>
         </div>
     </div>
+    }
 
+    @if (Model.CreditCards.Any())
+    {
     <!-- Tarjetas de Crédito -->
     <div class="card mb-4 border-0 shadow-sm">
         <div class="card-header bg-primary text-white">
@@ -57,6 +67,7 @@
                 <thead>
                     <tr>
                         <th class="ps-3">Número de Tarjeta</th>
+                        <th>Vence</th>
                         <th>Límite de Crédito</th>
                         <th>Deuda Actual</th>
                         <th>Monto Disponible</th>
@@ -69,16 +80,17 @@
                         var disponible = card.CreditLimit - card.CurrentDebt;
                         <tr>
                             <td class="ps-3 fw-bold">@card.MaskedCardNumber</td>
+                            <td>@card.ExpirationDate</td>
                             <td>RD$ @card.CreditLimit.ToString("N2")</td>
                             <td class="text-danger fw-bold">RD$ @card.CurrentDebt.ToString("N2")</td>
                             <td class="text-success fw-bold">RD$ @disponible.ToString("N2")</td>
                             <td class="text-end pe-3">
                                 @if (card.CurrentDebt > 0)
                                 {
-                                    <a asp-action="PayCreditCard" asp-route-cardNumber="@card.MaskedCardNumber" class="btn btn-sm btn-success me-1">Pagar</a>
+                                    <a asp-action="PayCreditCard" asp-route-id="@card.Id" class="btn btn-sm btn-success me-1">Pagar</a>
                                 }
-                                <a asp-action="CashAdvance" asp-route-cardNumber="@card.MaskedCardNumber" class="btn btn-sm btn-warning me-1">Avance Efectivo</a>
-                                <a asp-action="CardDetails" asp-route-cardNumber="@card.MaskedCardNumber" class="btn btn-sm btn-outline-secondary">Detalles</a>
+                                <a asp-action="CashAdvance" asp-route-id="@card.Id" class="btn btn-sm btn-warning me-1">Avance Efectivo</a>
+                                <a asp-action="CardDetails" asp-route-id="@card.Id" class="btn btn-sm btn-outline-secondary">Detalles</a>
                             </td>
                         </tr>
                     }
@@ -86,7 +98,10 @@
             </table>
         </div>
     </div>
+    }
 
+    @if (Model.Loans.Any())
+    {
     <!-- Préstamos -->
     <div class="card border-0 shadow-sm">
         <div class="card-header bg-dark text-white">
@@ -99,7 +114,9 @@
                         <th class="ps-3">Número de Préstamo</th>
                         <th>Monto Original</th>
                         <th>Monto Pendiente</th>
+                        <th>Cuotas Pagadas</th>
                         <th>Tasa Anual</th>
+                        <th>Plazo</th>
                         <th>Estado</th>
                         <th class="text-end pe-3">Acciones</th>
                     </tr>
@@ -111,8 +128,10 @@
                             <td class="ps-3 fw-bold">@loan.LoanNumber</td>
                             <td>RD$ @loan.CapitalAmount.ToString("N2")</td>
                             <td class="text-danger fw-bold">RD$ @loan.TotalAmountToPay.ToString("N2")</td>
-                            <td>@loan.AnnualInterestRate %</td>
-                            <td><span class="badge bg-warning text-dark">@loan.ClientPaymentStatus</span></td>
+                            <td>@loan.PaidInstallments de @loan.TermInMonths</td>
+                            <td>@loan.AnnualInterestRate.ToString("0.##") %</td>
+                            <td>@loan.TermInMonths meses</td>
+                            <td><span class="badge @(loan.ClientPaymentStatus == "En mora" ? "bg-danger" : "bg-success")">@loan.ClientPaymentStatus</span></td>
                             <td class="text-end pe-3">
                                 @if (loan.TotalAmountToPay > 0)
                                 {
@@ -126,6 +145,7 @@
             </table>
         </div>
     </div>
+    }
 
     <!-- Accesos Directos a Transferencias -->
     <div class="row mt-4">

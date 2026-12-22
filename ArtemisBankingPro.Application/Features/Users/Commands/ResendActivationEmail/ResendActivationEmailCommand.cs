@@ -17,7 +17,7 @@ namespace ArtemisBankingPro.Application.Features.Users.Commands.ResendActivation
 
     public class ResendActivationEmailCommandHandler(
         IGenericRepository<User> userRepository,
-        IGenericRepository<ConfirmationToken> tokenRepository,
+        IIdentityService identityService,
         IEmailService emailService) : IRequestHandler<ResendActivationEmailCommand, bool>
     {
         public async Task<bool> Handle(ResendActivationEmailCommand request, CancellationToken cancellationToken)
@@ -29,18 +29,7 @@ namespace ArtemisBankingPro.Application.Features.Users.Commands.ResendActivation
             if (user.IsActive)
                 throw new BusinessException("El usuario ya se encuentra activo.");
 
-            var activationToken = Guid.NewGuid().ToString();
-
-            var confirmationToken = new ConfirmationToken
-            {
-                Token = activationToken,
-                ExpirationDate = DateTime.UtcNow.AddHours(24),
-                IsUsed = false,
-                UserId = user.Id
-            };
-
-            await tokenRepository.AddAsync(confirmationToken);
-            await tokenRepository.SaveChangesAsync();
+            var activationToken = await identityService.GenerateActivationTokenAsync(user);
 
             var url = string.IsNullOrEmpty(request.ActivationUrlFormat) ? null : request.ActivationUrlFormat.Replace("TOKENPLACEHOLDER", activationToken);
             

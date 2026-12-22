@@ -21,7 +21,7 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
     {
         private readonly Mock<IGenericRepository<User>> _userRepositoryMock;
         private readonly Mock<IGenericRepository<SavingsAccount>> _accountRepositoryMock;
-        private readonly Mock<IGenericRepository<ConfirmationToken>> _tokenRepositoryMock;
+        private readonly Mock<IIdentityService> _identityMock;
         private readonly Mock<IGenericRepository<DomainTransaction>> _transactionRepositoryMock;
         private readonly Mock<IGenericRepository<Commerce>> _commerceRepositoryMock;
         private readonly Mock<IEmailService> _emailServiceMock;
@@ -32,7 +32,7 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
         {
             _userRepositoryMock = new Mock<IGenericRepository<User>>();
             _accountRepositoryMock = new Mock<IGenericRepository<SavingsAccount>>();
-            _tokenRepositoryMock = new Mock<IGenericRepository<ConfirmationToken>>();
+            _identityMock = new Mock<IIdentityService>();
             _transactionRepositoryMock = new Mock<IGenericRepository<DomainTransaction>>();
             _commerceRepositoryMock = new Mock<IGenericRepository<Commerce>>();
             _emailServiceMock = new Mock<IEmailService>();
@@ -40,8 +40,8 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
 
             _handler = new CreateUserCommandHandler(
                 _userRepositoryMock.Object,
+                _identityMock.Object,
                 _accountRepositoryMock.Object,
-                _tokenRepositoryMock.Object,
                 _transactionRepositoryMock.Object,
                 _commerceRepositoryMock.Object,
                 _emailServiceMock.Object,
@@ -79,24 +79,19 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
             _userRepositoryMock.Setup(r => r.GetAllAsync()).ReturnsAsync(new List<User>());
             _mapperMock.Setup(m => m.Map<User>(command)).Returns(mappedUser);
 
-            _userRepositoryMock.Setup(r => r.AddAsync(It.IsAny<User>())).ReturnsAsync((User u) =>
-            {
-                u.Id = 101;
-                return u;
-            });
+            _identityMock.Setup(i => i.CreateAsync(It.IsAny<User>(), command.Password)).Callback<User, string>((u, _) => u.Id = 101).Returns(Task.CompletedTask);
+            _identityMock.Setup(i => i.GenerateActivationTokenAsync(It.Is<User>(u => u.Id == 101))).ReturnsAsync("token-de-activacion");
 
             _accountRepositoryMock.Setup(r => r.AddAsync(It.IsAny<SavingsAccount>())).ReturnsAsync((SavingsAccount a) => a);
-            _tokenRepositoryMock.Setup(r => r.AddAsync(It.IsAny<ConfirmationToken>())).ReturnsAsync((ConfirmationToken t) => t);
             _transactionRepositoryMock.Setup(r => r.AddAsync(It.IsAny<DomainTransaction>())).ReturnsAsync((DomainTransaction tr) => tr);
 
             var resultId = await _handler.Handle(command, CancellationToken.None);
 
             resultId.Should().Be(101);
             _commerceRepositoryMock.Verify(r => r.GetByIdAsync(10), Times.Exactly(2));
-            _userRepositoryMock.Verify(r => r.AddAsync(It.Is<User>(u => u.IsActive == false && u.CommerceId == 10)), Times.Once);
+            _identityMock.Verify(i => i.CreateAsync(It.Is<User>(u => u.IsActive == false && u.CommerceId == 10), "Password123!"), Times.Once);
             _accountRepositoryMock.Verify(r => r.AddAsync(It.Is<SavingsAccount>(a => a.UserId == 101 && a.Balance == 5000m)), Times.Once);
-            _tokenRepositoryMock.Verify(r => r.AddAsync(It.Is<ConfirmationToken>(t => t.UserId == 101 && t.Type == TokenType.Activacion)), Times.Once);
-            _emailServiceMock.Verify(s => s.SendActivationEmailAsync("juan@tienda.com", It.IsAny<string>(), It.Is<string>(url => url.Contains("activate?token="))), Times.Once);
+            _emailServiceMock.Verify(s => s.SendActivationEmailAsync("juan@tienda.com", "token-de-activacion", It.Is<string>(url => url.Contains("activate?token="))), Times.Once);
         }
 
         [Fact]

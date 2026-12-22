@@ -34,13 +34,14 @@
                 <th>Fecha</th>
                 <th>Establecimiento</th>
                 <th>Monto</th>
+                <th>Estado</th>
             </tr>
         </thead>
         <tbody>
             @if (Model.Consumptions == null || !Model.Consumptions.Any())
             {
                 <tr>
-                    <td colspan="3" class="text-center text-muted p-3">No se registran consumos para esta tarjeta.</td>
+                    <td colspan="4" class="text-center text-muted p-3">No se registran consumos para esta tarjeta.</td>
                 </tr>
             }
             else
@@ -48,9 +49,19 @@
                 @foreach (var item in Model.Consumptions.OrderByDescending(c => c.TransactionDate))
                 {
                     <tr>
-                        <td>@item.TransactionDate.ToString("dd/MM/yyyy HH:mm:ss")</td>
+                        <td>@BankClock.ToLocal(item.TransactionDate).ToString("dd/MM/yyyy HH:mm:ss")</td>
                         <td>@item.CommerceName</td>
                         <td class="text-danger fw-bold">RD$ @item.Amount.ToString("N2")</td>
+                        <td>
+                            @if (item.Status.StartsWith("APROB"))
+                            {
+                                <span class="badge bg-success">APROBADO</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-danger">RECHAZADO</span>
+                            }
+                        </td>
                     </tr>
                 }
             }
