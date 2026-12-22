@@ -16,19 +16,21 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
     public class ForgotPasswordCommandHandlerTests
     {
         private readonly Mock<IGenericRepository<User>> _userRepositoryMock;
-        private readonly Mock<IGenericRepository<ConfirmationToken>> _tokenRepositoryMock;
+        private readonly Mock<IIdentityService> _identityMock;
         private readonly Mock<IEmailService> _emailServiceMock;
         private readonly ForgotPasswordCommandHandler _handler;
 
         public ForgotPasswordCommandHandlerTests()
         {
             _userRepositoryMock = new Mock<IGenericRepository<User>>();
-            _tokenRepositoryMock = new Mock<IGenericRepository<ConfirmationToken>>();
+            _identityMock = new Mock<IIdentityService>();
             _emailServiceMock = new Mock<IEmailService>();
+            _identityMock.Setup(i => i.SetActiveAsync(It.IsAny<User>(), It.IsAny<bool>())).Callback<User, bool>((u, active) => u.IsActive = active).Returns(Task.CompletedTask);
+            _identityMock.Setup(i => i.GeneratePasswordResetTokenAsync(It.IsAny<User>())).ReturnsAsync("token-de-reset");
 
             _handler = new ForgotPasswordCommandHandler(
                 _userRepositoryMock.Object,
-                _tokenRepositoryMock.Object,
+                _identityMock.Object,
                 _emailServiceMock.Object
             );
         }
@@ -57,9 +59,8 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
 
             // Assert
             Assert.False(user.IsActive); // Should be deactivated temporarily
-            _userRepositoryMock.Verify(r => r.SaveChangesAsync(), Times.Once);
-            _tokenRepositoryMock.Verify(r => r.AddAsync(It.Is<ConfirmationToken>(t => t.UserId == 1 && t.Type == TokenType.RestablecimientoContrasena)), Times.Once);
-            _emailServiceMock.Verify(s => s.SendPasswordResetEmailAsync("test@test.com", It.IsAny<string>(), It.IsAny<string>()), Times.Once);
+            _identityMock.Verify(i => i.GeneratePasswordResetTokenAsync(user), Times.Once);
+            _emailServiceMock.Verify(s => s.SendPasswordResetEmailAsync("test@test.com", "token-de-reset", It.IsAny<string>()), Times.Once);
         }
 
         [Fact]
@@ -72,7 +73,7 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
             await _handler.Handle(new ForgotPasswordCommand { Username = "comercio", FromApi = true }, CancellationToken.None);
 
             Assert.False(user.IsActive);
-            _tokenRepositoryMock.Verify(r => r.AddAsync(It.Is<ConfirmationToken>(t => t.UserId == 4)), Times.Once);
+            _identityMock.Verify(i => i.GeneratePasswordResetTokenAsync(user), Times.Once);
         }
 
         [Fact]

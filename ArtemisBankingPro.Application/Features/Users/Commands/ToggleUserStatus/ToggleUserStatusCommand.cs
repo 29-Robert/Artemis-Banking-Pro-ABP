@@ -1,4 +1,5 @@
 using ArtemisBankingPro.Application.Exceptions;
+using ArtemisBankingPro.Application.Interfaces.Services;
 using ArtemisBankingPro.Domain.Entities;
 using ArtemisBankingPro.Domain.Interfaces.Repositories;
 using MediatR;
@@ -16,7 +17,8 @@ namespace ArtemisBankingPro.Application.Features.Users.Commands.ToggleUserStatus
     }
 
     public class ToggleUserStatusCommandHandler(
-        IGenericRepository<User> userRepository) : IRequestHandler<ToggleUserStatusCommand, bool>
+        IGenericRepository<User> userRepository,
+        IIdentityService identityService) : IRequestHandler<ToggleUserStatusCommand, bool>
     {
         public async Task<bool> Handle(ToggleUserStatusCommand request, CancellationToken cancellationToken)
         {
@@ -24,9 +26,7 @@ namespace ArtemisBankingPro.Application.Features.Users.Commands.ToggleUserStatus
             if (user == null)
                 throw new KeyNotFoundException("Usuario no encontrado.");
 
-            user.IsActive = request.Status ?? !user.IsActive;
-            await userRepository.UpdateAsync(user);
-            await userRepository.SaveChangesAsync();
+            await identityService.SetActiveAsync(user, request.Status ?? !user.IsActive);
 
             return user.IsActive;
         }

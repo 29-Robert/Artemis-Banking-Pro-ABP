@@ -14,15 +14,15 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
 {
     public class LoginCommandHandlerTests
     {
-        private readonly Mock<IUserRepository> _userRepositoryMock;
+        private readonly Mock<IIdentityService> _identityMock;
         private readonly Mock<IJwtService> _jwtServiceMock;
         private readonly LoginCommandHandler _handler;
 
         public LoginCommandHandlerTests()
         {
-            _userRepositoryMock = new Mock<IUserRepository>();
+            _identityMock = new Mock<IIdentityService>();
             _jwtServiceMock = new Mock<IJwtService>();
-            _handler = new LoginCommandHandler(_userRepositoryMock.Object, _jwtServiceMock.Object);
+            _handler = new LoginCommandHandler(_identityMock.Object, _jwtServiceMock.Object);
         }
 
         [Fact]
@@ -35,12 +35,11 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
                 Id = 1,
                 Username = "active_admin",
                 Email = "admin@artemis.com",
-                PasswordHash = BCrypt.Net.BCrypt.HashPassword("123Password!"),
                 RoleId = 1,
                 IsActive = true
             };
 
-            _userRepositoryMock.Setup(r => r.GetByUsernameAsync("active_admin")).ReturnsAsync(user);
+            _identityMock.Setup(i => i.CheckCredentialsAsync("active_admin", command.Password)).ReturnsAsync(new CredentialCheck(CredentialStatus.Valid, user));
             _jwtServiceMock.Setup(j => j.GenerateToken(user)).Returns("mock_token_abc");
 
             var result = await _handler.Handle(command, CancellationToken.None);
@@ -64,13 +63,12 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
                 Id = 2,
                 Username = "commerce_user",
                 Email = "comm@artemis.com",
-                PasswordHash = BCrypt.Net.BCrypt.HashPassword("123Password!"),
                 RoleId = 4,
                 CommerceId = 10,
                 IsActive = true
             };
 
-            _userRepositoryMock.Setup(r => r.GetByUsernameAsync("commerce_user")).ReturnsAsync(user);
+            _identityMock.Setup(i => i.CheckCredentialsAsync("commerce_user", command.Password)).ReturnsAsync(new CredentialCheck(CredentialStatus.Valid, user));
             _jwtServiceMock.Setup(j => j.GenerateToken(user)).Returns("mock_token_comm");
 
             var result = await _handler.Handle(command, CancellationToken.None);
@@ -85,7 +83,7 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
         public async Task Handle_NonExistentUser_ThrowsUnauthorizedAccessException()
         {
             var command = new LoginCommand { Username = "nonexistent", Password = "password" };
-            _userRepositoryMock.Setup(r => r.GetByUsernameAsync("nonexistent")).ReturnsAsync((User)null);
+            _identityMock.Setup(i => i.CheckCredentialsAsync("nonexistent", command.Password)).ReturnsAsync(new CredentialCheck(CredentialStatus.Invalid));
 
             Func<Task> act = async () => await _handler.Handle(command, CancellationToken.None);
 
@@ -93,44 +91,19 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
                 .WithMessage("Credenciales inválidas.");
         }
 
-        [Fact]
-        public async Task Handle_InvalidPassword_ThrowsUnauthorizedAccessException()
+        [Theory]
+        [InlineData(CredentialStatus.Invalid, "Credenciales inválidas.")]
+        [InlineData(CredentialStatus.Inactive, "Su cuenta se encuentra inactiva. Debe activar su cuenta antes de iniciar sesión.")]
+        [InlineData(CredentialStatus.LockedOut, "Su cuenta está bloqueada temporalmente por varios intentos fallidos. Intente de nuevo en unos minutos.")]
+        public async Task Handle_RejectedCredentials_ThrowsUnauthorized_AndGeneratesNoToken(CredentialStatus status, string message)
         {
-            var command = new LoginCommand { Username = "active_admin", Password = "WrongPassword!" };
-
-            var user = new User
-            {
-                Username = "active_admin",
-                PasswordHash = BCrypt.Net.BCrypt.HashPassword("CorrectPassword!"),
-                IsActive = true
-            };
-
-            _userRepositoryMock.Setup(r => r.GetByUsernameAsync("active_admin")).ReturnsAsync(user);
+            var command = new LoginCommand { Username = "active_admin", Password = "123Password!" };
+            _identityMock.Setup(i => i.CheckCredentialsAsync("active_admin", command.Password)).ReturnsAsync(new CredentialCheck(status));
 
             Func<Task> act = async () => await _handler.Handle(command, CancellationToken.None);
 
-            await act.Should().ThrowAsync<UnauthorizedAccessException>()
-                .WithMessage("Credenciales inválidas.");
-        }
-
-        [Fact]
-        public async Task Handle_InactiveUser_ThrowsUnauthorizedAccessException()
-        {
-            var command = new LoginCommand { Username = "inactive_admin", Password = "123Password!" };
-
-            var user = new User
-            {
-                Username = "inactive_admin",
-                PasswordHash = BCrypt.Net.BCrypt.HashPassword("123Password!"),
-                IsActive = false
-            };
-
-            _userRepositoryMock.Setup(r => r.GetByUsernameAsync("inactive_admin")).ReturnsAsync(user);
-
-            Func<Task> act = async () => await _handler.Handle(command, CancellationToken.None);
-
-            await act.Should().ThrowAsync<UnauthorizedAccessException>()
-                .WithMessage("Su cuenta se encuentra inactiva. Debe activar su cuenta antes de iniciar sesión.");
+            await act.Should().ThrowAsync<UnauthorizedAccessException>().WithMessage(message);
+            _jwtServiceMock.Verify(j => j.GenerateToken(It.IsAny<User>()), Times.Never);
         }
 
         [Fact]
@@ -141,12 +114,11 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
             var user = new User
             {
                 Username = "client_user",
-                PasswordHash = BCrypt.Net.BCrypt.HashPassword("123Password!"),
                 RoleId = 3,
                 IsActive = true
             };
 
-            _userRepositoryMock.Setup(r => r.GetByUsernameAsync("client_user")).ReturnsAsync(user);
+            _identityMock.Setup(i => i.CheckCredentialsAsync("client_user", command.Password)).ReturnsAsync(new CredentialCheck(CredentialStatus.Valid, user));
 
             Func<Task> act = async () => await _handler.Handle(command, CancellationToken.None);
 

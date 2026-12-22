@@ -17,15 +17,13 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
 {
     public class ResendActivationHandlersTests
     {
-        private readonly Mock<IGenericRepository<ConfirmationToken>> _tokens = new();
+        private const string Token = "token-de-activacion";
+        private readonly Mock<IIdentityService> _identity = new();
         private readonly Mock<IEmailService> _email = new();
-        private ConfirmationToken? _savedToken;
 
         public ResendActivationHandlersTests()
         {
-            _tokens.Setup(r => r.AddAsync(It.IsAny<ConfirmationToken>()))
-                .Callback<ConfirmationToken>(t => _savedToken = t)
-                .ReturnsAsync((ConfirmationToken t) => t);
+            _identity.Setup(i => i.GenerateActivationTokenAsync(It.IsAny<User>())).ReturnsAsync(Token);
         }
 
         // ---------- ResendActivationEmailCommand (lo usa el administrador)
@@ -34,7 +32,7 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
         {
             var users = new Mock<IGenericRepository<User>>();
             users.Setup(r => r.GetByIdAsync(It.IsAny<int>())).ReturnsAsync(user!);
-            return new ResendActivationEmailCommandHandler(users.Object, _tokens.Object, _email.Object);
+            return new ResendActivationEmailCommandHandler(users.Object, _identity.Object, _email.Object);
         }
 
         [Fact]
@@ -50,7 +48,7 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
             var handler = AdminHandler(new User { Id = 1, IsActive = true, Email = "a@test.com" });
 
             await Assert.ThrowsAsync<BusinessException>(() => handler.Handle(new ResendActivationEmailCommand { UserId = 1 }, CancellationToken.None));
-            _tokens.Verify(r => r.AddAsync(It.IsAny<ConfirmationToken>()), Times.Never);
+            _identity.Verify(i => i.GenerateActivationTokenAsync(It.IsAny<User>()), Times.Never);
         }
 
         [Fact]
@@ -65,12 +63,8 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
             }, CancellationToken.None);
 
             Assert.True(ok);
-            Assert.NotNull(_savedToken);
-            Assert.Equal(TokenType.Activacion, _savedToken!.Type);
-            Assert.False(_savedToken.IsUsed);
-            Assert.True(_savedToken.ExpirationDate > DateTime.UtcNow.AddHours(23));
-            _email.Verify(e => e.SendActivationEmailAsync("a@test.com", _savedToken.Token,
-                $"https://app/Account/Activate?token={_savedToken.Token}"), Times.Once);
+            _email.Verify(e => e.SendActivationEmailAsync("a@test.com", Token,
+                $"https://app/Account/Activate?token={Token}"), Times.Once);
         }
 
         [Fact]
@@ -81,7 +75,7 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
             var handler = AdminHandler(new User { Id = 1, IsActive = false, Email = "a@test.com" });
 
             Assert.True(await handler.Handle(new ResendActivationEmailCommand { UserId = 1 }, CancellationToken.None));
-            _tokens.Verify(r => r.SaveChangesAsync(), Times.Once);
+            _identity.Verify(i => i.GenerateActivationTokenAsync(It.IsAny<User>()), Times.Once);
         }
 
         // ---------- RequestResendActivationEmailCommand (lo pide el propio usuario, sin login)
@@ -92,7 +86,7 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
             repo.Setup(r => r.GetByUsernameAsync(It.IsAny<string>()))
                 .ReturnsAsync((string u) => Array.Find(users, x => x.Username == u)!);
             repo.Setup(r => r.GetAllAsync()).ReturnsAsync(new List<User>(users));
-            return new RequestResendActivationEmailCommandHandler(repo.Object, _tokens.Object, _email.Object);
+            return new RequestResendActivationEmailCommandHandler(repo.Object, _identity.Object, _email.Object);
         }
 
         [Fact]
@@ -101,7 +95,7 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
             var ok = await PublicHandler().Handle(new RequestResendActivationEmailCommand { EmailOrUsername = "nadie" }, CancellationToken.None);
 
             Assert.True(ok);
-            _tokens.Verify(r => r.AddAsync(It.IsAny<ConfirmationToken>()), Times.Never);
+            _identity.Verify(i => i.GenerateActivationTokenAsync(It.IsAny<User>()), Times.Never);
             _email.VerifyNoOtherCalls();
         }
 
@@ -112,7 +106,7 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
                 .Handle(new RequestResendActivationEmailCommand { EmailOrUsername = "ana" }, CancellationToken.None);
 
             Assert.True(ok);
-            _tokens.Verify(r => r.AddAsync(It.IsAny<ConfirmationToken>()), Times.Never);
+            _identity.Verify(i => i.GenerateActivationTokenAsync(It.IsAny<User>()), Times.Never);
         }
 
         [Fact]
@@ -122,9 +116,8 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
                 .Handle(new RequestResendActivationEmailCommand { EmailOrUsername = "ana@test.com" }, CancellationToken.None);
 
             Assert.True(ok);
-            Assert.Equal(1, _savedToken!.UserId);
-            Assert.Equal(TokenType.Activacion, _savedToken.Type);
-            _email.Verify(e => e.SendActivationEmailAsync("Ana@Test.com", _savedToken.Token, null), Times.Once);
+            _identity.Verify(i => i.GenerateActivationTokenAsync(It.Is<User>(u => u.Id == 1)), Times.Once);
+            _email.Verify(e => e.SendActivationEmailAsync("Ana@Test.com", Token, null), Times.Once);
         }
     }
 }

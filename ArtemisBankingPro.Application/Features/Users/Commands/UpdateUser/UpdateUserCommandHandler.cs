@@ -8,6 +8,7 @@ namespace ArtemisBankingPro.Application.Features.Users.Commands.UpdateUser
 {
     public class UpdateUserCommandHandler(
         IGenericRepository<User> userRepository,
+        IIdentityService identityService,
         ISavingsAccountService savingsAccountService) : IRequestHandler<UpdateUserCommand>
     {
         public async Task Handle(UpdateUserCommand request, CancellationToken cancellationToken)
@@ -25,12 +26,7 @@ namespace ArtemisBankingPro.Application.Features.Users.Commands.UpdateUser
             user.Email = request.Email;
             user.Username = request.Username;
 
-            if (!string.IsNullOrEmpty(request.Password))
-            {
-                user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password);
-            }
-
-            await userRepository.SaveChangesAsync();
+            await identityService.UpdateAsync(user, request.Password);
 
             if (request.AdditionalAmount > 0 && user.RoleId == (int)ArtemisBankingPro.Domain.Enums.Roles.Cliente)
             {

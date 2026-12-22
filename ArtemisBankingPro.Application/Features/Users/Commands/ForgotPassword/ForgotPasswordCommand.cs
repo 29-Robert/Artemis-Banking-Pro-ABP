@@ -20,7 +20,7 @@ namespace ArtemisBankingPro.Application.Features.Users.Commands.ForgotPassword
 
     public class ForgotPasswordCommandHandler(
         IGenericRepository<User> userRepository,
-        IGenericRepository<ConfirmationToken> tokenRepository,
+        IIdentityService identityService,
         IEmailService emailService) : IRequestHandler<ForgotPasswordCommand, bool>
     {
         public async Task<bool> Handle(ForgotPasswordCommand request, CancellationToken cancellationToken)
@@ -46,22 +46,9 @@ namespace ArtemisBankingPro.Application.Features.Users.Commands.ForgotPassword
                 throw new BusinessException("Este usuario no tiene permisos para acceder a la aplicación web.");
             }
 
-            user.IsActive = false;
-
-            var resetToken = Guid.NewGuid().ToString();
-            var confirmationToken = new ConfirmationToken
-            {
-                UserId = user.Id,
-                Token = resetToken,
-                Type = TokenType.RestablecimientoContrasena,
-                ExpirationDate = DateTime.UtcNow.AddMinutes(30),
-                IsUsed = false
-            };
-
-            await tokenRepository.AddAsync(confirmationToken);
-
-            await userRepository.SaveChangesAsync();
-            await tokenRepository.SaveChangesAsync();
+            // La cuenta queda inactiva, y sus sesiones cerradas, hasta que se use el enlace.
+            await identityService.SetActiveAsync(user, false);
+            var resetToken = await identityService.GeneratePasswordResetTokenAsync(user);
 
             try
             {

@@ -490,6 +490,9 @@ namespace ArtemisBankingPro.Persistence.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int>("AccessFailedCount")
+                        .HasColumnType("int");
+
                     b.Property<string>("Cedula")
                         .HasColumnType("nvarchar(450)");
 
@@ -514,6 +517,9 @@ namespace ArtemisBankingPro.Persistence.Migrations
                     b.Property<string>("LastName")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<DateTimeOffset?>("LockoutEnd")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<string>("PasswordHash")
                         .HasColumnType("nvarchar(max)");
 
@@ -522,6 +528,9 @@ namespace ArtemisBankingPro.Persistence.Migrations
 
                     b.Property<int>("RoleId")
                         .HasColumnType("int");
+
+                    b.Property<string>("SecurityStamp")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
@@ -555,6 +564,7 @@ namespace ArtemisBankingPro.Persistence.Migrations
                         new
                         {
                             Id = 1,
+                            AccessFailedCount = 0,
                             Cedula = "00000000001",
                             CreatedAt = new DateTime(2026, 8, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Email = "admin@artemis.com",
@@ -568,6 +578,7 @@ namespace ArtemisBankingPro.Persistence.Migrations
                         new
                         {
                             Id = 2,
+                            AccessFailedCount = 0,
                             Cedula = "00000000002",
                             CreatedAt = new DateTime(2026, 8, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Email = "cajero@artemis.com",
@@ -581,6 +592,7 @@ namespace ArtemisBankingPro.Persistence.Migrations
                         new
                         {
                             Id = 3,
+                            AccessFailedCount = 0,
                             Cedula = "00000000003",
                             CreatedAt = new DateTime(2026, 8, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Email = "cliente@artemis.com",
@@ -594,6 +606,7 @@ namespace ArtemisBankingPro.Persistence.Migrations
                         new
                         {
                             Id = 4,
+                            AccessFailedCount = 0,
                             Cedula = "00000000004",
                             CreatedAt = new DateTime(2026, 8, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Email = "comercio@artemis.com",

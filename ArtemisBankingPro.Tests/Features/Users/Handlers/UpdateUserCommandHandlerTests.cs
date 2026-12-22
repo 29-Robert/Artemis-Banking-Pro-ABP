@@ -15,6 +15,7 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
     {
         private readonly Mock<IGenericRepository<User>> _userRepositoryMock;
         private readonly Mock<ISavingsAccountService> _savingsAccountServiceMock;
+        private readonly Mock<IIdentityService> _identityMock = new();
         private readonly UpdateUserCommandHandler _handler;
 
         public UpdateUserCommandHandlerTests()
@@ -24,6 +25,7 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
 
             _handler = new UpdateUserCommandHandler(
                 _userRepositoryMock.Object,
+                _identityMock.Object,
                 _savingsAccountServiceMock.Object
             );
         }
@@ -52,8 +54,7 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
             Assert.Equal("New", targetUser.FirstName);
             Assert.Equal("new@test.com", targetUser.Email);
             Assert.Equal(1, targetUser.RoleId); // El rol no debe cambiar
-            Assert.Equal("hash", targetUser.PasswordHash); // El hash tampoco
-            _userRepositoryMock.Verify(r => r.SaveChangesAsync(), Times.Once);
+            _identityMock.Verify(i => i.UpdateAsync(targetUser, command.Password), Times.Once); // sin contraseña, Identity conserva la actual
         }
 
         [Fact]
@@ -76,7 +77,7 @@ namespace ArtemisBankingPro.Tests.Features.Users.Handlers
 
             await Assert.ThrowsAsync<ArtemisBankingPro.Application.Exceptions.ConflictException>(() => _handler.Handle(command, CancellationToken.None));
             Assert.Equal("uno@test.com", targetUser.Email);
-            _userRepositoryMock.Verify(r => r.SaveChangesAsync(), Times.Never);
+            _identityMock.Verify(i => i.UpdateAsync(It.IsAny<User>(), It.IsAny<string>()), Times.Never);
         }
     }
 }

@@ -43,6 +43,15 @@ namespace ArtemisBankingPro.Tests.Infrastructure
         }
 
         [Fact]
+        public void GenerateToken_IncludesIssueAndExpirationDates()
+        {
+            var jwt = new JwtSecurityTokenHandler().ReadJwtToken(Service(Settings()).GenerateToken(Admin()));
+
+            Assert.True(Math.Abs((DateTime.UtcNow - jwt.IssuedAt).TotalSeconds) < 30);
+            Assert.True(jwt.ValidTo > jwt.IssuedAt);
+        }
+
+        [Fact]
         public void GenerateToken_CommerceUser_IncludesCommerceId()
         {
             var user = Admin();
