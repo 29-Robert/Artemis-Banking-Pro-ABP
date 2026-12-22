@@ -202,5 +202,52 @@ namespace ArtemisBankingPro.Tests.Services
             _mockAccountRepo.Verify(r => r.UpdateAsync(It.IsAny<SavingsAccount>()), Times.Never);
             _mockUnitOfWork.Verify(u => u.CommitAsync(), Times.Never);
         }
+
+        private void SetupExpress(decimal balance, SavingsAccount destination)
+        {
+            _mockAccountRepo.Setup(r => r.GetByAccountNumberAsync("10001")).ReturnsAsync(new SavingsAccount { AccountNumber = "10001", Balance = balance, Status = AccountStatus.Activa, UserId = 10 });
+            _mockAccountRepo.Setup(r => r.GetByAccountNumberAsync("20002")).ReturnsAsync(destination);
+            _mockUserRepo.Setup(r => r.GetByIdAsync(It.IsAny<int>())).ReturnsAsync((int id) => new User { Id = id, IsActive = true, Email = $"{id}@test.com", FirstName = "Ana", LastName = "Díaz" });
+        }
+
+        private static ExpressTransactionDto Express(decimal amount) => new() { SourceAccountNumber = "10001", DestinationAccountNumber = "20002", Amount = amount };
+
+        [Fact]
+        public async Task ExpressTransactionAsync_InsufficientFunds_IsRecordedAsRejectedAfterRollback()
+        {
+            SetupExpress(100m, new SavingsAccount { AccountNumber = "20002", Status = AccountStatus.Activa, UserId = 20 });
+            var rolledBack = false;
+            _mockUnitOfWork.Setup(u => u.RollbackAsync()).Callback(() => rolledBack = true).Returns(Task.CompletedTask);
+            _mockTransactionRepo.Setup(r => r.AddAsync(It.IsAny<Transaction>()))
+                .Callback(() => rolledBack.Should().BeTrue("si no, el rechazo se perdería con la reversión"))
+                .ReturnsAsync((Transaction t) => t);
+
+            var act = () => _service.ExpressTransactionAsync(Express(500m), 10);
+
+            await act.Should().ThrowAsync<Exception>().WithMessage("El monto ingresado excede el saldo disponible de la cuenta seleccionada.");
+            _mockTransactionRepo.Verify(r => r.AddAsync(It.Is<Transaction>(t => t.Status == TransactionStatus.Rechazada && t.AccountNumber == "10001" && t.RelatedEntity == "20002")), Times.Once);
+            _mockTransactionRepo.Verify(r => r.SaveChangesAsync(), Times.Once);
+        }
+
+        [Fact]
+        public async Task PreviewExpressAsync_UnknownDestination_GivesSpecMessage()
+        {
+            SetupExpress(1000m, null);
+
+            var act = () => _service.PreviewExpressAsync(Express(500m), 10, registerRejection: true);
+
+            await act.Should().ThrowAsync<Exception>().WithMessage("El número de cuenta ingresado no corresponde a una cuenta válida.");
+            _mockTransactionRepo.Verify(r => r.AddAsync(It.IsAny<Transaction>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task PreviewExpressAsync_Valid_ReturnsHolder()
+        {
+            SetupExpress(1000m, new SavingsAccount { AccountNumber = "20002", Status = AccountStatus.Activa, UserId = 20 });
+
+            var preview = await _service.PreviewExpressAsync(Express(500m), 10, registerRejection: true);
+
+            preview.DestinationHolderFullName.Should().Be("Ana Díaz");
+        }
     }
 }

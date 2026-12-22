@@ -66,7 +66,7 @@ namespace ArtemisBankingPro.Tests.Services
 
         private CreditCard AddCard(int clientId = ClientId, decimal debt = 800m, string status = "Activa")
         {
-            var card = new CreditCard { ClientId = clientId, CardNumber = CardNumber, CreditLimit = 5000m, CurrentDebt = debt, Status = status, CvcHash = "h" };
+            var card = new CreditCard { ClientId = clientId, CardNumber = CardNumber, CreditLimit = 5000m, CurrentDebt = debt, Status = status, CvcHash = "h", ExpirationMonth = "12", ExpirationYear = "2099" };
             _db.CreditCards.Add(card);
             _db.SaveChanges();
             return card;
@@ -219,6 +219,84 @@ namespace ArtemisBankingPro.Tests.Services
             var tx = _db.Transactions.Single();
             Assert.Equal(TransactionStatus.Rechazada, tx.Status);
             Assert.DoesNotContain(CardNumber, tx.Description);
+            Assert.Equal("1111", tx.RelatedEntity);
+        }
+
+        // ---------------- Avances de efectivo
+
+        private Task Advance(decimal amount) => _service.ProcessCashAdvanceAsync(Account, CardNumber, amount, ClientId.ToString());
+
+        [Fact]
+        public async Task Advance_Approved_ChargesInterest_AndRecordsBothHistories()
+        {
+            AddCard(debt: 0m);
+
+            await Advance(100m);
+
+            Assert.Equal(5100m, Balance());
+            Assert.Equal(106.25m, _db.CreditCards.Single().CurrentDebt);
+            Assert.Equal("1111", _db.Transactions.Single().RelatedEntity);
+            var consumption = _db.CreditCardConsumptions.Single();
+            Assert.Equal(("AVANCE", 106.25m, "APROBADA"), (consumption.CommerceName, consumption.Amount, consumption.Status));
+        }
+
+        [Fact]
+        public async Task Advance_OverAvailableCredit_IsRecordedAsRejected_AndMovesNothing()
+        {
+            AddCard(debt: 4900m);
+
+            var ex = await Assert.ThrowsAsync<BusinessException>(() => Advance(100m)); // 100 + 6.25 > 100 disponibles
+
+            Assert.Equal("El avance solicitado excede el crédito disponible de la tarjeta seleccionada.", ex.Message);
+            Assert.Equal(5000m, Balance());
+            Assert.Equal(4900m, _db.CreditCards.Single().CurrentDebt);
+            Assert.Equal("RECHAZADA", _db.CreditCardConsumptions.Single().Status);
+            Assert.Empty(_db.Transactions);
+        }
+
+        [Fact]
+        public async Task Advance_WithSomeoneElsesCard_IsRefused()
+        {
+            AddCard(clientId: OtherClientId, debt: 0m);
+
+            var ex = await Assert.ThrowsAsync<BusinessException>(() => Advance(100m));
+
+            Assert.Equal("La tarjeta de crédito no existe o no le pertenece.", ex.Message);
+            Assert.Equal(0m, _db.CreditCards.Single().CurrentDebt);
+            Assert.Equal(5000m, Balance());
+        }
+
+        [Fact]
+        public async Task Advance_WithExpiredCard_IsRefused()
+        {
+            AddCard(debt: 0m).ExpirationYear = "2020";
+            _db.SaveChanges();
+
+            var ex = await Assert.ThrowsAsync<BusinessException>(() => Advance(100m));
+
+            Assert.Equal("La tarjeta seleccionada se encuentra vencida.", ex.Message);
+        }
+
+        // ---------------- Inicio del cliente
+
+        [Fact]
+        public async Task Home_ShowsLoanDebtAndStatus_AndMasksTheCard()
+        {
+            AddLoan(installments: new[] { (0m, "Pagada", false), (1000m, "Pendiente", true), (400m, "Parcial", false) });
+            AddCard();
+            _db.SavingsAccounts.Add(new SavingsAccount { UserId = ClientId, AccountNumber = "110000002", Balance = 9000m, Type = AccountType.Secundaria, Status = AccountStatus.Activa });
+            _db.SaveChanges();
+            _db.ChangeTracker.Clear(); // sin esto EF completaría las cuotas aunque la consulta no las pidiera
+
+            var home = await _service.GetClientHomeDataAsync(ClientId.ToString());
+
+            var loan = Assert.Single(home.Loans);
+            Assert.Equal((1400m, 1, "En mora"), (loan.TotalAmountToPay, loan.PaidInstallments, loan.ClientPaymentStatus));
+            var card = Assert.Single(home.CreditCards);
+            Assert.DoesNotContain(CardNumber, card.MaskedCardNumber);
+            Assert.EndsWith("1111", card.MaskedCardNumber);
+            Assert.Equal("12/99", card.ExpirationDate);
+            Assert.Equal(new[] { Account, "110000002" }, home.Accounts.Select(a => a.AccountNumber)); // la principal primero
         }
 
         [Fact]

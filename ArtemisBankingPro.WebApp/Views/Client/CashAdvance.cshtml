@@ -5,7 +5,7 @@
 
 <div class="container mt-4" style="max-width: 600px;">
     <h2>Avance de Efectivo</h2>
-    <p class="text-muted">Tarjeta No: @Model.CardNumber.MaskCardNumber()</p>
+    <p class="text-muted">Tarjeta No: @ViewBag.MaskedCardNumber</p>
     
     <div class="alert alert-info border-0 shadow-sm">
         <strong>Nota importante:</strong> Los avances de efectivo están sujetos a una comisión inmediata del <strong>6.25%</strong> sobre el monto solicitado.
@@ -16,7 +16,7 @@
             <form asp-action="CashAdvance" method="post">
                 @Html.AntiForgeryToken()
                 <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
-                <input type="hidden" asp-for="CardNumber" />
+                <input type="hidden" asp-for="CardId" />
 
                 <div class="mb-3">
                     <label asp-for="SourceAccountNumber" class="form-label">Depositar en Cuenta de Ahorro</label>

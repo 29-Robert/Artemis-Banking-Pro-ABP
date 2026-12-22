@@ -141,6 +141,7 @@ body {
 .pagination .page-item.active .page-link {
   background-color: var(--abp-primary);
   border-color: var(--abp-primary);
+  color: #fff;
 }
 
 /* Smooth transitions */

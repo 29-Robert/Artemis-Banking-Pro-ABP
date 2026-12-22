@@ -262,6 +262,7 @@ namespace ArtemisBankingPro.Application.Services
                     Amount = request.CapitalAmount,
                     Status = TransactionStatus.Aprobada,
                     Description = $"Desembolso de préstamo {loanNumber}",
+                    RelatedEntity = loanNumber,
                     PerformedByUserId = adminId,
                     CreatedAt = DateTime.UtcNow
                 });

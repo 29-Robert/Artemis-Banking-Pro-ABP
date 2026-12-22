@@ -33,6 +33,22 @@ namespace ArtemisBankingPro.Tests.Repositories
         }
 
         [Fact]
+        public async Task Search_IncluyeLasCuotas_ParaCalcularLosMontos()
+        {
+            await using var context = CreateContext();
+            context.Users.Add(new User { Id = 1, Username = "ana", FirstName = "Ana", LastName = "Díaz" });
+            var loan = new Loan { ClientId = 1, LoanNumber = "100000009", Status = "Activo", AdminId = 1 };
+            loan.Installments.Add(new LoanInstallment { InstallmentNumber = 1, InstallmentAmount = 500m, PendingInstallmentAmount = 500m, PaymentStatus = "Pendiente" });
+            context.Loans.Add(loan);
+            await context.SaveChangesAsync();
+            context.ChangeTracker.Clear();
+
+            var (items, _) = await new LoanRepository(context).SearchAsync(null, null, 1, 20);
+
+            Assert.Equal(500m, Assert.Single(items).Installments.Sum(i => i.InstallmentAmount));
+        }
+
+        [Fact]
         public async Task HasActiveLoanAsync_ConPrestamoCompletado_DeberiaDevolverFalse()
         {
             await using var context = CreateContext();

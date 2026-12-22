@@ -29,6 +29,19 @@ namespace ArtemisBankingPro.Tests.Features.Loan.Handlers
         }
 
         [Fact]
+        public async Task Handle_ConPrestamoDeOtroCliente_SeComportaComoSiNoExistiera()
+        {
+            _serviceMock
+                .Setup(s => s.GetLoanByNumberAsync("123456789"))
+                .ReturnsAsync(new LoanResponseDto { LoanNumber = "123456789", ClientId = "10" });
+            var handler = new GetLoanByNumberQueryHandler(_serviceMock.Object);
+
+            Assert.NotNull(await handler.Handle(new GetLoanByNumberQuery { LoanNumber = "123456789", ClientId = 10 }, CancellationToken.None));
+            await Assert.ThrowsAsync<KeyNotFoundException>(() =>
+                handler.Handle(new GetLoanByNumberQuery { LoanNumber = "123456789", ClientId = 11 }, CancellationToken.None));
+        }
+
+        [Fact]
         public async Task Handle_ConNumeroInexistente_DeberiaPropagarKeyNotFoundException()
         {
             _serviceMock

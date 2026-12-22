@@ -59,7 +59,7 @@ namespace ArtemisBankingPro.Application.Services
             {
                 _logger.LogWarning("Depósito fallido: cuenta {AccountNo} no existe o no está activa. Cajero: {CashierId}", request.DestinationAccountNumber, cashierId);
                 return await RegisterRejectedAsync(request.DestinationAccountNumber, request.Amount,
-                    "El número de cuenta ingresado no corresponde a una cuenta válida.", cashierId);
+                    "El número de cuenta ingresado no corresponde a una cuenta válida.", cashierId, "DEPÓSITO", TransactionType.Credito);
             }
 
             var user = await _userRepository.GetByIdAsync(account.UserId);
@@ -67,7 +67,7 @@ namespace ArtemisBankingPro.Application.Services
             {
                 _logger.LogWarning("Depósito fallido: el usuario de la cuenta {AccountNo} no se encuentra activo. Cajero: {CashierId}", account.AccountNumber, cashierId);
                 return await RegisterRejectedAsync(account.AccountNumber, request.Amount,
-                    "El usuario de la cuenta no se encuentra activo.", cashierId);
+                    "El usuario de la cuenta no se encuentra activo.", cashierId, "DEPÓSITO", TransactionType.Credito);
             }
 
             var transaction = new Transaction
@@ -77,6 +77,7 @@ namespace ArtemisBankingPro.Application.Services
                 Amount = request.Amount,
                 Status = TransactionStatus.Aprobada,
                 Description = "DEPÓSITO",
+                RelatedEntity = "DEPÓSITO",
                 PerformedByUserId = cashierId,
                 CreatedAt = DateTime.UtcNow
             };
@@ -147,14 +148,14 @@ namespace ArtemisBankingPro.Application.Services
                 string accountNum = account?.AccountNumber ?? request.SourceAccountNumber;
                 _logger.LogWarning("Retiro fallido: cuenta {AccountNo} no existe o no está activa. Cajero: {CashierId}", accountNum, cashierId);
                 return await RegisterRejectedAsync(accountNum, request.Amount,
-                    "El número de cuenta ingresado no corresponde a una cuenta válida.", cashierId);
+                    "El número de cuenta ingresado no corresponde a una cuenta válida.", cashierId, "RETIRO");
             }
 
             if (account.IsBlocked)
             {
                 _logger.LogWarning("Retiro fallido: cuenta {AccountNo} se encuentra bloqueada. Cajero: {CashierId}", account.AccountNumber, cashierId);
                 return await RegisterRejectedAsync(account.AccountNumber, request.Amount,
-                    "La cuenta seleccionada está bloqueada.", cashierId);
+                    "La cuenta seleccionada está bloqueada.", cashierId, "RETIRO");
             }
 
             var user = await _userRepository.GetByIdAsync(account.UserId);
@@ -162,14 +163,14 @@ namespace ArtemisBankingPro.Application.Services
             {
                 _logger.LogWarning("Retiro fallido: el usuario de la cuenta {AccountNo} no se encuentra activo. Cajero: {CashierId}", account.AccountNumber, cashierId);
                 return await RegisterRejectedAsync(account.AccountNumber, request.Amount,
-                    "El usuario de la cuenta no se encuentra activo.", cashierId);
+                    "El usuario de la cuenta no se encuentra activo.", cashierId, "RETIRO");
             }
 
             if (account.Balance - account.BlockedAmount < request.Amount)
             {
                 _logger.LogWarning("Retiro fallido: fondos insuficientes (saldo congelado o insuficiente) en cuenta {AccountNo}. Cajero: {CashierId}", account.AccountNumber, cashierId);
                 return await RegisterRejectedAsync(account.AccountNumber, request.Amount,
-                    "El monto ingresado excede el saldo disponible de la cuenta.", cashierId);
+                    "El monto ingresado excede el saldo disponible de la cuenta.", cashierId, "RETIRO");
             }
 
             var transaction = new Transaction
@@ -179,6 +180,7 @@ namespace ArtemisBankingPro.Application.Services
                 Amount = request.Amount,
                 Status = TransactionStatus.Aprobada,
                 Description = "RETIRO",
+                RelatedEntity = "RETIRO",
                 PerformedByUserId = cashierId,
                 CreatedAt = DateTime.UtcNow
             };
@@ -240,14 +242,14 @@ namespace ArtemisBankingPro.Application.Services
                 string accNum = account?.AccountNumber ?? request.SourceAccountNumber;
                 _logger.LogWarning("Pago tarjeta fallido: cuenta {AccountNo} no existe o no está activa. Cajero: {CashierId}", accNum, cashierId);
                 return await RegisterRejectedAsync(accNum, request.Amount,
-                    "El número de cuenta ingresado no corresponde a una cuenta válida.", cashierId);
+                    "El número de cuenta ingresado no corresponde a una cuenta válida.", cashierId, Last4(request.CardNumber));
             }
 
             if (account.IsBlocked)
             {
                 _logger.LogWarning("Pago tarjeta fallido: cuenta {AccountNo} se encuentra bloqueada. Cajero: {CashierId}", account.AccountNumber, cashierId);
                 return await RegisterRejectedAsync(account.AccountNumber, request.Amount,
-                    "La cuenta seleccionada está bloqueada.", cashierId);
+                    "La cuenta seleccionada está bloqueada.", cashierId, Last4(request.CardNumber));
             }
 
             var user = await _userRepository.GetByIdAsync(account.UserId);
@@ -255,7 +257,7 @@ namespace ArtemisBankingPro.Application.Services
             {
                 _logger.LogWarning("Pago tarjeta fallido: el usuario de la cuenta {AccountNo} no se encuentra activo. Cajero: {CashierId}", account.AccountNumber, cashierId);
                 return await RegisterRejectedAsync(account.AccountNumber, request.Amount,
-                    "El usuario de la cuenta no se encuentra activo.", cashierId);
+                    "El usuario de la cuenta no se encuentra activo.", cashierId, Last4(request.CardNumber));
             }
 
             var card = await _creditCardRepository.GetByCardNumberAsync(request.CardNumber);
@@ -263,14 +265,14 @@ namespace ArtemisBankingPro.Application.Services
             {
                 _logger.LogWarning("Pago tarjeta fallido: tarjeta {CardNo} no existe o no está activa. Cajero: {CashierId}", request.CardNumber.MaskCardNumber(), cashierId);
                 return await RegisterRejectedAsync(account.AccountNumber, request.Amount,
-                    "El número de tarjeta ingresado no corresponde a una tarjeta válida.", cashierId);
+                    "El número de tarjeta ingresado no corresponde a una tarjeta válida.", cashierId, Last4(request.CardNumber));
             }
 
             if (card.CurrentDebt <= 0)
             {
                 _logger.LogWarning("Pago tarjeta fallido: tarjeta {CardNo} no tiene deuda pendiente. Cajero: {CashierId}", card.CardNumber.MaskCardNumber(), cashierId);
                 return await RegisterRejectedAsync(account.AccountNumber, request.Amount,
-                    "La tarjeta seleccionada no tiene deuda pendiente.", cashierId);
+                    "La tarjeta seleccionada no tiene deuda pendiente.", cashierId, Last4(request.CardNumber));
             }
 
             var appliedAmount = Math.Min(request.Amount, card.CurrentDebt);
@@ -279,7 +281,7 @@ namespace ArtemisBankingPro.Application.Services
             {
                 _logger.LogWarning("Pago tarjeta fallido: fondos insuficientes en cuenta {AccountNo}. Cajero: {CashierId}", account.AccountNumber, cashierId);
                 return await RegisterRejectedAsync(account.AccountNumber, request.Amount,
-                    "El monto ingresado excede el saldo disponible de la cuenta.", cashierId);
+                    "El monto ingresado excede el saldo disponible de la cuenta.", cashierId, Last4(request.CardNumber));
             }
 
             var transaction = new Transaction
@@ -289,6 +291,7 @@ namespace ArtemisBankingPro.Application.Services
                 Amount = appliedAmount,
                 Status = TransactionStatus.Aprobada,
                 Description = $"PAGO A TARJETA {card.CardNumber[^4..]}",
+                RelatedEntity = card.CardNumber[^4..],
                 PerformedByUserId = cashierId,
                 CreatedAt = DateTime.UtcNow
             };
@@ -373,14 +376,14 @@ namespace ArtemisBankingPro.Application.Services
                 string accNum = account?.AccountNumber ?? request.SourceAccountNumber;
                 _logger.LogWarning("Pago préstamo fallido: cuenta {AccountNo} no existe o no está activa. Cajero: {CashierId}", accNum, cashierId);
                 return await RegisterRejectedAsync(accNum, request.Amount,
-                    "El número de cuenta ingresado no corresponde a una cuenta válida.", cashierId);
+                    "El número de cuenta ingresado no corresponde a una cuenta válida.", cashierId, request.LoanNumber);
             }
 
             if (account.IsBlocked)
             {
                 _logger.LogWarning("Pago préstamo fallido: cuenta {AccountNo} se encuentra bloqueada. Cajero: {CashierId}", account.AccountNumber, cashierId);
                 return await RegisterRejectedAsync(account.AccountNumber, request.Amount,
-                    "La cuenta seleccionada está bloqueada.", cashierId);
+                    "La cuenta seleccionada está bloqueada.", cashierId, request.LoanNumber);
             }
 
             var user = await _userRepository.GetByIdAsync(account.UserId);
@@ -388,7 +391,7 @@ namespace ArtemisBankingPro.Application.Services
             {
                 _logger.LogWarning("Pago préstamo fallido: el usuario de la cuenta {AccountNo} no se encuentra activo. Cajero: {CashierId}", account.AccountNumber, cashierId);
                 return await RegisterRejectedAsync(account.AccountNumber, request.Amount,
-                    "El usuario de la cuenta no se encuentra activo.", cashierId);
+                    "El usuario de la cuenta no se encuentra activo.", cashierId, request.LoanNumber);
             }
 
             var loan = await _loanRepository.GetByLoanNumberWithInstallmentsAsync(request.LoanNumber);
@@ -396,7 +399,7 @@ namespace ArtemisBankingPro.Application.Services
             {
                 _logger.LogWarning("Pago préstamo fallido: préstamo {LoanNo} no existe o está completado. Cajero: {CashierId}", request.LoanNumber, cashierId);
                 return await RegisterRejectedAsync(account.AccountNumber, request.Amount,
-                    "El número de préstamo ingresado no corresponde a un préstamo válido.", cashierId);
+                    "El número de préstamo ingresado no corresponde a un préstamo válido.", cashierId, request.LoanNumber);
             }
 
             var remainingDebt = loan.Installments.Sum(i => i.PendingInstallmentAmount);
@@ -404,7 +407,7 @@ namespace ArtemisBankingPro.Application.Services
             {
                 _logger.LogWarning("Pago préstamo fallido: préstamo {LoanNo} no tiene cuotas pendientes. Cajero: {CashierId}", loan.LoanNumber, cashierId);
                 return await RegisterRejectedAsync(account.AccountNumber, request.Amount,
-                    "El préstamo seleccionado no tiene cuotas pendientes de pago.", cashierId);
+                    "El préstamo seleccionado no tiene cuotas pendientes de pago.", cashierId, request.LoanNumber);
             }
 
             var appliedAmount = Math.Min(request.Amount, remainingDebt);
@@ -413,7 +416,7 @@ namespace ArtemisBankingPro.Application.Services
             {
                 _logger.LogWarning("Pago préstamo fallido: fondos insuficientes en cuenta {AccountNo}. Cajero: {CashierId}", account.AccountNumber, cashierId);
                 return await RegisterRejectedAsync(account.AccountNumber, request.Amount,
-                    "El monto ingresado excede el saldo disponible de la cuenta.", cashierId);
+                    "El monto ingresado excede el saldo disponible de la cuenta.", cashierId, request.LoanNumber);
             }
 
             var remainingPayment = appliedAmount;
@@ -429,6 +432,7 @@ namespace ArtemisBankingPro.Application.Services
                 Amount = appliedAmount,
                 Status = TransactionStatus.Aprobada,
                 Description = $"PAGO A PRÉSTAMO {request.LoanNumber}",
+                RelatedEntity = request.LoanNumber,
                 PerformedByUserId = cashierId,
                 CreatedAt = DateTime.UtcNow
             };
@@ -533,7 +537,7 @@ namespace ArtemisBankingPro.Application.Services
             if (request.SourceAccountNumber == request.DestinationAccountNumber)
             {
                 return await RegisterRejectedAsync(request.SourceAccountNumber, request.Amount,
-                    "La cuenta origen y la cuenta destino no pueden ser la misma.", cashierId);
+                    "La cuenta origen y la cuenta destino no pueden ser la misma.", cashierId, request.DestinationAccountNumber);
             }
 
             var srcAcc = await _accountRepository.GetByAccountNumberAsync(request.SourceAccountNumber);
@@ -542,14 +546,14 @@ namespace ArtemisBankingPro.Application.Services
                 string accNum = srcAcc?.AccountNumber ?? request.SourceAccountNumber;
                 _logger.LogWarning("Transferencia fallida: cuenta origen {AccountNo} no existe o no está activa. Cajero: {CashierId}", accNum, cashierId);
                 return await RegisterRejectedAsync(accNum, request.Amount,
-                    "El número de cuenta origen ingresado no corresponde a una cuenta válida.", cashierId);
+                    "El número de cuenta origen ingresado no corresponde a una cuenta válida.", cashierId, request.DestinationAccountNumber);
             }
 
             if (srcAcc.IsBlocked)
             {
                 _logger.LogWarning("Transferencia fallida: cuenta origen {AccountNo} está bloqueada. Cajero: {CashierId}", srcAcc.AccountNumber, cashierId);
                 return await RegisterRejectedAsync(srcAcc.AccountNumber, request.Amount,
-                    "La cuenta de origen seleccionada está bloqueada.", cashierId);
+                    "La cuenta de origen seleccionada está bloqueada.", cashierId, request.DestinationAccountNumber);
             }
 
             var srcUser = await _userRepository.GetByIdAsync(srcAcc.UserId);
@@ -557,7 +561,7 @@ namespace ArtemisBankingPro.Application.Services
             {
                 _logger.LogWarning("Transferencia fallida: el usuario de la cuenta origen {AccountNo} no se encuentra activo. Cajero: {CashierId}", srcAcc.AccountNumber, cashierId);
                 return await RegisterRejectedAsync(srcAcc.AccountNumber, request.Amount,
-                    "El usuario de la cuenta de origen no se encuentra activo.", cashierId);
+                    "El usuario de la cuenta de origen no se encuentra activo.", cashierId, request.DestinationAccountNumber);
             }
 
             var tgtAcc = await _accountRepository.GetByAccountNumberAsync(request.DestinationAccountNumber);
@@ -565,14 +569,14 @@ namespace ArtemisBankingPro.Application.Services
             {
                 _logger.LogWarning("Transferencia fallida: cuenta destino {AccountNo} no existe o no está activa. Cajero: {CashierId}", request.DestinationAccountNumber, cashierId);
                 return await RegisterRejectedAsync(srcAcc.AccountNumber, request.Amount,
-                    "El número de cuenta destino ingresado no corresponde a una cuenta válida.", cashierId);
+                    "El número de cuenta destino ingresado no corresponde a una cuenta válida.", cashierId, request.DestinationAccountNumber);
             }
 
             if (tgtAcc.IsBlocked)
             {
                 _logger.LogWarning("Transferencia fallida: cuenta destino {AccountNo} está bloqueada. Cajero: {CashierId}", tgtAcc.AccountNumber, cashierId);
                 return await RegisterRejectedAsync(srcAcc.AccountNumber, request.Amount,
-                    "La cuenta de destino seleccionada está bloqueada.", cashierId);
+                    "La cuenta de destino seleccionada está bloqueada.", cashierId, request.DestinationAccountNumber);
             }
 
             var tgtUser = await _userRepository.GetByIdAsync(tgtAcc.UserId);
@@ -580,14 +584,14 @@ namespace ArtemisBankingPro.Application.Services
             {
                 _logger.LogWarning("Transferencia fallida: el usuario de la cuenta destino {AccountNo} no se encuentra activo. Cajero: {CashierId}", tgtAcc.AccountNumber, cashierId);
                 return await RegisterRejectedAsync(srcAcc.AccountNumber, request.Amount,
-                    "El usuario de la cuenta de destino no se encuentra activo.", cashierId);
+                    "El usuario de la cuenta de destino no se encuentra activo.", cashierId, request.DestinationAccountNumber);
             }
 
             if (srcAcc.Balance - srcAcc.BlockedAmount < request.Amount)
             {
                 _logger.LogWarning("Transferencia fallida: fondos insuficientes en cuenta origen {AccountNo}. Cajero: {CashierId}", srcAcc.AccountNumber, cashierId);
                 return await RegisterRejectedAsync(srcAcc.AccountNumber, request.Amount,
-                    "El monto ingresado excede el saldo disponible de la cuenta.", cashierId);
+                    "El monto ingresado excede el saldo disponible de la cuenta.", cashierId, request.DestinationAccountNumber);
             }
 
             var debitTx = new Transaction
@@ -597,6 +601,7 @@ namespace ArtemisBankingPro.Application.Services
                 Amount = request.Amount,
                 Status = TransactionStatus.Aprobada,
                 Description = $"TRANSFERENCIA A TERCEROS {tgtAcc.AccountNumber}",
+                RelatedEntity = tgtAcc.AccountNumber,
                 PerformedByUserId = cashierId,
                 CreatedAt = DateTime.UtcNow
             };
@@ -608,6 +613,7 @@ namespace ArtemisBankingPro.Application.Services
                 Amount = request.Amount,
                 Status = TransactionStatus.Aprobada,
                 Description = $"TRANSFERENCIA A TERCEROS {srcAcc.AccountNumber}",
+                RelatedEntity = srcAcc.AccountNumber,
                 PerformedByUserId = cashierId,
                 CreatedAt = DateTime.UtcNow
             };
@@ -768,20 +774,30 @@ namespace ArtemisBankingPro.Application.Services
             };
         }
 
-        private async Task<TransactionResponseDto> RegisterRejectedAsync(string accountNumber, decimal amount, string reason, int cashierId)
+        private static string Last4(string number) => number.Length >= 4 ? number[^4..] : number;
+
+        // Deja constancia del rechazo en el historial de la cuenta. Si el número no corresponde a ninguna
+        // cuenta no hay historial donde registrarlo: solo se devuelve el motivo.
+        private async Task<TransactionResponseDto> RegisterRejectedAsync(string accountNumber, decimal amount, string reason, int cashierId,
+            string relatedEntity, TransactionType type = TransactionType.Debito)
         {
             var transaction = new Transaction
             {
                 AccountNumber = accountNumber,
-                Type = TransactionType.Debito,
+                Type = type,
                 Amount = amount,
                 Status = TransactionStatus.Rechazada,
                 Description = reason,
+                RelatedEntity = relatedEntity,
                 PerformedByUserId = cashierId,
                 CreatedAt = DateTime.UtcNow
             };
-            await _transactionRepository.AddAsync(transaction);
-            await _transactionRepository.SaveChangesAsync();
+
+            if (await _accountRepository.GetByAccountNumberAsync(accountNumber) != null)
+            {
+                await _transactionRepository.AddAsync(transaction);
+                await _transactionRepository.SaveChangesAsync();
+            }
 
             return new TransactionResponseDto
             {

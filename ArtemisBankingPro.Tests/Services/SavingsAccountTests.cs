@@ -436,7 +436,7 @@ namespace ArtemisBankingPro.Tests
             var exception = await Assert.ThrowsAnyAsync<Exception>(() =>
                 service.ProcessCashAdvanceAsync("600000001", "4444555566668888", 500m, "6")
             );
-            Assert.Contains("cancelada", exception.Message);
+            Assert.Equal("La cuenta de ahorro seleccionada no se encuentra activa.", exception.Message);
         }
 
         [Fact]

@@ -26,6 +26,8 @@
                 <span class="fs-3 fw-bold text-success">RD$ @Model.Amount.ToString("N2")</span>
             </div>
 
+            <p class="text-center fw-bold">¿Está seguro que desea realizar esta transferencia?</p>
+
             <form asp-action="ExecuteTransferOwn" method="post" id="confirmForm">
                 @Html.AntiForgeryToken()
                 <input type="hidden" asp-for="SourceAccountNumber" />
@@ -33,8 +35,8 @@
                 <input type="hidden" asp-for="Amount" />
 
                 <div class="d-flex justify-content-between mt-4">
-                    <a asp-action="TransferOwn" class="btn btn-outline-secondary px-4">Atrás</a>
-                    <button type="submit" id="btnConfirm" class="btn btn-success px-4">Confirmar Transferencia</button>
+                    <a asp-action="Index" class="btn btn-outline-secondary px-4">Cancelar</a>
+                    <button type="submit" id="btnConfirm" class="btn btn-success px-4">Confirmar</button>
                 </div>
             </form>
         </div>

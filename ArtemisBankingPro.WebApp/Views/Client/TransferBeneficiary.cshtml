@@ -4,15 +4,15 @@
 }
 
 <div class="container mt-4" style="max-width: 600px;">
-    <h2>Transferir a Beneficiario: @ViewBag.Alias</h2>
-    <p class="text-muted">Destino: Cuenta No. @ViewBag.DestAccount</p>
+    <h2>Transferir a Beneficiario@(ViewBag.Alias != null ? $": {ViewBag.Alias}" : "")</h2>
+    <p class="text-muted">Destino: Cuenta No. @Model.DestinationAccountNumber</p>
 
     <div class="card shadow-sm border-0 mt-3">
         <div class="card-body p-4">
             <form asp-action="TransferBeneficiary" method="post">
                 <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
 
-                <input type="hidden" asp-for="DestinationAccountNumber" value="@ViewBag.DestAccount" />
+                <input type="hidden" asp-for="DestinationAccountNumber" />
 
                 <div class="mb-3">
                     <label class="form-label">Cuenta de Origen</label>
@@ -34,7 +34,7 @@
 
                 <div class="d-flex justify-content-between mt-4">
                     <a asp-action="Beneficiaries" class="btn btn-outline-secondary">Volver</a>
-                    <button type="submit" class="btn btn-success">Confirmar Transferencia</button>
+                    <button type="submit" class="btn btn-success">Continuar</button>
                 </div>
             </form>
         </div>

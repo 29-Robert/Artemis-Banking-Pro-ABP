@@ -13,7 +13,7 @@
             
             <div class="mb-3 border-bottom pb-2">
                 <span class="text-muted d-block small">Tarjeta de Crédito (Origen):</span>
-                <span class="fs-5 fw-bold text-dark">@Model.CardNumber.MaskCardNumber()</span>
+                <span class="fs-5 fw-bold text-dark">@ViewBag.MaskedCardNumber</span>
             </div>
 
             <div class="mb-3 border-bottom pb-2">
@@ -39,11 +39,11 @@
             <form asp-action="ExecuteCashAdvance" method="post" id="confirmForm">
                 @Html.AntiForgeryToken()
                 <input type="hidden" asp-for="SourceAccountNumber" />
-                <input type="hidden" asp-for="CardNumber" />
+                <input type="hidden" asp-for="CardId" />
                 <input type="hidden" asp-for="Amount" />
 
                 <div class="d-flex justify-content-between mt-4">
-                    <a asp-action="CashAdvance" asp-route-cardNumber="@Model.CardNumber" class="btn btn-outline-secondary px-4">Atrás</a>
+                    <a asp-action="CashAdvance" asp-route-id="@Model.CardId" class="btn btn-outline-secondary px-4">Atrás</a>
                     <button type="submit" id="btnConfirm" class="btn btn-warning text-dark px-4">Confirmar Avance</button>
                 </div>
             </form>

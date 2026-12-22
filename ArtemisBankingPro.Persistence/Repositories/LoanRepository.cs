@@ -37,6 +37,7 @@ namespace ArtemisBankingPro.Persistence.Repositories
         public async Task<IReadOnlyList<Loan>> GetLoansByClientAsync(int clientId)
         {
             return await _dbContext.Set<Loan>()
+                .Include(l => l.Installments)
                 .Where(l => l.ClientId == clientId)
                 .OrderByDescending(l => l.CreatedAt)
                 .ToListAsync();
@@ -59,6 +60,7 @@ namespace ArtemisBankingPro.Persistence.Repositories
 
             var query = _dbContext.Set<Loan>()
                 .Include(l => l.Client)
+                .Include(l => l.Installments)
                 .AsQueryable();
 
             if (!string.IsNullOrWhiteSpace(cedula))

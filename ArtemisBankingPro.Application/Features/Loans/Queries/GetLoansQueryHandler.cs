@@ -34,11 +34,11 @@ namespace ArtemisBankingPro.Application.Features.Loan.Queries
                 Status = l.Status,
                 ClientFullName = l.Client != null ? $"{l.Client.FirstName} {l.Client.LastName}".Trim() : string.Empty,
                 CreatedAt = l.CreatedAt,
-                MonthlyInstallment = l.Installments.FirstOrDefault()?.InstallmentAmount ?? 0m,
+                MonthlyInstallment = l.Installments.OrderBy(i => i.InstallmentNumber).FirstOrDefault()?.InstallmentAmount ?? 0m,
                 PaidInstallments = l.Installments.Count(i => i.PaymentStatus == "Pagada"),
                 PendingAmount = l.Installments.Where(i => i.PaymentStatus != "Pagada").Sum(i => i.PendingInstallmentAmount),
                 TotalAmountToPay = l.Installments.Sum(i => i.InstallmentAmount),
-                ClientPaymentStatus = l.Installments.Any(i => i.IsLate) ? "Atrasado" : "Al Día",
+                ClientPaymentStatus = l.Installments.Any(i => i.IsLate && i.PaymentStatus != "Pagada") ? "En mora" : "Al día",
                 EmailNotificationFailed = false,
                 Amortization = l.Installments.Select(i => new LoanInstallmentDto
                 {

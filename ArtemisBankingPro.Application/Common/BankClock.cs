@@ -20,6 +20,10 @@ namespace ArtemisBankingPro.Application.Common
             return (startUtc, startUtc.AddDays(1));
         }
 
+        /// <summary>Convierte una fecha guardada en UTC a la hora local del banco.</summary>
+        public static DateTime ToLocal(DateTime utc) =>
+            TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), TimeZone);
+
         private static TimeZoneInfo ResolveTimeZone()
         {
             // IANA (Linux/macOS y Windows con ICU) y su equivalente de Windows.

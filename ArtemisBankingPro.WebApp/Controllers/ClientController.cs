@@ -1,5 +1,9 @@
+using ArtemisBankingPro.Domain.Entities;
 using ArtemisBankingPro.Domain.Enums;
 using ArtemisBankingPro.Application.DTOs;
+using ArtemisBankingPro.Application.DTOs.Transactions;
+using ArtemisBankingPro.Application.Exceptions;
+using ArtemisBankingPro.Application.Extensions;
 using ArtemisBankingPro.Application.Features.Accounts.Commands;
 using ArtemisBankingPro.Application.Features.Accounts.Queries;
 using ArtemisBankingPro.Application.Features.CreditCard.Queries;
@@ -11,6 +15,7 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System;
+using System.Collections.Generic;
 using System.Security.Claims;
 using System.Threading.Tasks;
 
@@ -20,6 +25,7 @@ namespace ArtemisBankingPro.WebApp.Controllers
     public class ClientController(IMediator mediator, IMapper mapper) : Controller
     {
         private string GetCurrentUserId() => User.FindFirstValue(ClaimTypes.NameIdentifier);
+        private int CurrentClientId => int.Parse(GetCurrentUserId());
 
         public async Task<IActionResult> Index()
         {
@@ -57,14 +63,19 @@ namespace ArtemisBankingPro.WebApp.Controllers
 
         public async Task<IActionResult> LoanDetails(string loanNumber)
         {
-            var loan = await mediator.Send(new GetLoanByNumberQuery { LoanNumber = loanNumber });
-            if (loan == null) return NotFound();
-            return View(loan);
+            try
+            {
+                return View(await mediator.Send(new GetLoanByNumberQuery { LoanNumber = loanNumber, ClientId = CurrentClientId }));
+            }
+            catch (KeyNotFoundException)
+            {
+                return NotFound();
+            }
         }
 
-        public async Task<IActionResult> CardDetails(string cardNumber)
+        public async Task<IActionResult> CardDetails(int id)
         {
-            var card = await mediator.Send(new GetCreditCardByNumberQuery { CardNumber = cardNumber });
+            var card = await GetOwnCardAsync(id);
             if (card == null) return NotFound();
             return View(card);
         }
@@ -82,7 +93,7 @@ namespace ArtemisBankingPro.WebApp.Controllers
         {
             if (model.SourceAccountNumber == model.DestinationAccountNumber)
             {
-                ModelState.AddModelError(string.Empty, "La cuenta de origen y destino no pueden ser la misma.");
+                ModelState.AddModelError(string.Empty, "La cuenta de origen y la cuenta de destino no pueden ser la misma.");
             }
 
             if (!ModelState.IsValid)
@@ -145,49 +156,19 @@ namespace ArtemisBankingPro.WebApp.Controllers
         [HttpPost]
         public async Task<IActionResult> TransferExpress(ExpressTransactionViewModel model)
         {
-            if (!ModelState.IsValid)
-            {
-                var data = await mediator.Send(new GetClientHomeDataQuery { ClientId = GetCurrentUserId() });
-                ViewBag.Accounts = data.Accounts;
-                return View(model);
-            }
-
-            return RedirectToAction("ConfirmTransferExpress", model);
+            var preview = await PreviewTransferAsync(model, isBeneficiary: false, registerRejection: true);
+            return preview == null
+                ? await TransferFormAsync("TransferExpress", model)
+                : RedirectToAction("ConfirmTransferExpress", model);
         }
 
         [HttpGet]
-        public IActionResult ConfirmTransferExpress(ExpressTransactionViewModel model)
-        {
-            return View(model);
-        }
+        public Task<IActionResult> ConfirmTransferExpress(ExpressTransactionViewModel model) =>
+            ConfirmTransferAsync(model, isBeneficiary: false, formView: "TransferExpress");
 
         [HttpPost]
-        public async Task<IActionResult> ExecuteTransferExpress(ExpressTransactionViewModel model)
-        {
-            if (!ModelState.IsValid)
-            {
-                var data = await mediator.Send(new GetClientHomeDataQuery { ClientId = GetCurrentUserId() });
-                ViewBag.Accounts = data.Accounts;
-                return View("TransferExpress", model);
-            }
-
-            try
-            {
-                var command = mapper.Map<TransferCommand>(model);
-                command.ClientId = GetCurrentUserId();
-                await mediator.Send(command);
-                TempData["SuccessMessage"] = "Transferencia Express realizada con éxito.";
-                return RedirectToAction("Index");
-            }
-            catch (Exception ex)
-            {
-                ModelState.AddModelError(string.Empty, ex.Message);
-            }
-
-            var homeData = await mediator.Send(new GetClientHomeDataQuery { ClientId = GetCurrentUserId() });
-            ViewBag.Accounts = homeData.Accounts;
-            return View("TransferExpress", model);
-        }
+        public Task<IActionResult> ExecuteTransferExpress(ExpressTransactionViewModel model) =>
+            ExecuteTransferAsync(model, isBeneficiary: false, formView: "TransferExpress", "Transacción express realizada correctamente.");
 
         public async Task<IActionResult> Beneficiaries()
         {
@@ -212,7 +193,7 @@ namespace ArtemisBankingPro.WebApp.Controllers
                 var command = mapper.Map<CreateBeneficiaryCommand>(model);
                 command.ClientId = int.Parse(GetCurrentUserId());
                 await mediator.Send(command);
-                TempData["SuccessMessage"] = "Beneficiario agregado exitosamente.";
+                TempData["SuccessMessage"] = "Beneficiario agregado correctamente.";
                 return RedirectToAction("Beneficiaries");
             }
             catch (Exception ex)
@@ -228,7 +209,7 @@ namespace ArtemisBankingPro.WebApp.Controllers
             try
             {
                 await mediator.Send(new RemoveBeneficiaryCommand { Id = id, ClientId = int.Parse(GetCurrentUserId()) });
-                TempData["SuccessMessage"] = "Beneficiario eliminado exitosamente.";
+                TempData["SuccessMessage"] = "Beneficiario eliminado correctamente.";
             }
             catch (Exception ex)
             {
@@ -242,7 +223,6 @@ namespace ArtemisBankingPro.WebApp.Controllers
         {
             var data = await mediator.Send(new GetClientHomeDataQuery { ClientId = GetCurrentUserId() });
             ViewBag.Accounts = data.Accounts;
-            ViewBag.DestAccount = destAccount;
             ViewBag.Alias = alias;
 
             var model = new ExpressTransactionViewModel { DestinationAccountNumber = destAccount };
@@ -252,86 +232,52 @@ namespace ArtemisBankingPro.WebApp.Controllers
         [HttpPost]
         public async Task<IActionResult> TransferBeneficiary(ExpressTransactionViewModel model)
         {
-            if (!ModelState.IsValid)
-            {
-                var data = await mediator.Send(new GetClientHomeDataQuery { ClientId = GetCurrentUserId() });
-                ViewBag.Accounts = data.Accounts;
-                return View(model);
-            }
-
-            return RedirectToAction("ConfirmTransferBeneficiary", model);
+            var preview = await PreviewTransferAsync(model, isBeneficiary: true, registerRejection: true);
+            return preview == null
+                ? await TransferFormAsync("TransferBeneficiary", model)
+                : RedirectToAction("ConfirmTransferBeneficiary", model);
         }
 
         [HttpGet]
-        public IActionResult ConfirmTransferBeneficiary(ExpressTransactionViewModel model)
-        {
-            return View(model);
-        }
+        public Task<IActionResult> ConfirmTransferBeneficiary(ExpressTransactionViewModel model) =>
+            ConfirmTransferAsync(model, isBeneficiary: true, formView: "TransferBeneficiary");
 
         [HttpPost]
-        public async Task<IActionResult> ExecuteTransferBeneficiary(ExpressTransactionViewModel model)
-        {
-            if (!ModelState.IsValid)
-            {
-                var data = await mediator.Send(new GetClientHomeDataQuery { ClientId = GetCurrentUserId() });
-                ViewBag.Accounts = data.Accounts;
-                return View("TransferBeneficiary", model);
-            }
-
-            try
-            {
-                var command = mapper.Map<TransferCommand>(model);
-                command.IsBeneficiary = true;
-                command.ClientId = GetCurrentUserId();
-                await mediator.Send(command);
-                TempData["SuccessMessage"] = "Transferencia a beneficiario realizada con éxito.";
-                return RedirectToAction("Index");
-            }
-            catch (Exception ex)
-            {
-                ModelState.AddModelError(string.Empty, ex.Message);
-            }
-
-            var homeData = await mediator.Send(new GetClientHomeDataQuery { ClientId = GetCurrentUserId() });
-            ViewBag.Accounts = homeData.Accounts;
-            return View("TransferBeneficiary", model);
-        }
+        public Task<IActionResult> ExecuteTransferBeneficiary(ExpressTransactionViewModel model) =>
+            ExecuteTransferAsync(model, isBeneficiary: true, formView: "TransferBeneficiary", "Transferencia a beneficiario realizada correctamente.");
 
         [HttpGet]
-        public async Task<IActionResult> PayCreditCard(string cardNumber)
+        public async Task<IActionResult> PayCreditCard(int id)
         {
-            var data = await mediator.Send(new GetClientHomeDataQuery { ClientId = GetCurrentUserId() });
-            ViewBag.Accounts = data.Accounts;
-            var model = new CreditCardPaymentViewModel { CardNumber = cardNumber };
-            return View(model);
+            var card = await GetOwnCardAsync(id);
+            if (card == null) return NotFound();
+            return await CardFormAsync("PayCreditCard", new ClientCardPaymentViewModel { CardId = id }, card);
         }
 
         [HttpPost]
-        public async Task<IActionResult> PayCreditCard(CreditCardPaymentViewModel model)
+        public async Task<IActionResult> PayCreditCard(ClientCardPaymentViewModel model)
         {
-            if (!ModelState.IsValid)
+            var card = await GetOwnCardAsync(model.CardId);
+            if (card == null) return NotFound();
+
+            if (ModelState.IsValid)
             {
-                var data = await mediator.Send(new GetClientHomeDataQuery { ClientId = GetCurrentUserId() });
-                ViewBag.Accounts = data.Accounts;
-                return View(model);
+                try
+                {
+                    var command = mapper.Map<PayCreditCardOwnAccountCommand>(model);
+                    command.CardNumber = card.CardNumber;
+                    command.UserId = GetCurrentUserId();
+                    await mediator.Send(command);
+                    TempData["SuccessMessage"] = "Pago de tarjeta realizado con éxito.";
+                    return RedirectToAction("Index");
+                }
+                catch (Exception ex)
+                {
+                    ModelState.AddModelError(string.Empty, ex.Message);
+                }
             }
 
-            try
-            {
-                var command = mapper.Map<PayCreditCardOwnAccountCommand>(model);
-                command.UserId = GetCurrentUserId();
-                await mediator.Send(command);
-                TempData["SuccessMessage"] = "Pago de tarjeta realizado con éxito.";
-                return RedirectToAction("Index");
-            }
-            catch (Exception ex)
-            {
-                ModelState.AddModelError(string.Empty, ex.Message);
-            }
-
-            var homeData = await mediator.Send(new GetClientHomeDataQuery { ClientId = GetCurrentUserId() });
-            ViewBag.Accounts = homeData.Accounts;
-            return View(model);
+            return await CardFormAsync("PayCreditCard", model, card);
         }
 
         [HttpGet]
@@ -372,30 +318,31 @@ namespace ArtemisBankingPro.WebApp.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> CashAdvance(string cardNumber)
+        public async Task<IActionResult> CashAdvance(int id)
         {
-            var data = await mediator.Send(new GetClientHomeDataQuery { ClientId = GetCurrentUserId() });
-            ViewBag.Accounts = data.Accounts;
-            var model = new CashAdvanceViewModel { CardNumber = cardNumber };
-            return View(model);
+            var card = await GetOwnCardAsync(id);
+            if (card == null) return NotFound();
+            return await CardFormAsync("CashAdvance", new CashAdvanceViewModel { CardId = id }, card);
         }
 
         [HttpPost]
         public async Task<IActionResult> CashAdvance(CashAdvanceViewModel model)
         {
-            if (!ModelState.IsValid)
-            {
-                var data = await mediator.Send(new GetClientHomeDataQuery { ClientId = GetCurrentUserId() });
-                ViewBag.Accounts = data.Accounts;
-                return View(model);
-            }
+            var card = await GetOwnCardAsync(model.CardId);
+            if (card == null) return NotFound();
 
-            return RedirectToAction("ConfirmCashAdvance", model);
+            return ModelState.IsValid
+                ? RedirectToAction("ConfirmCashAdvance", model)
+                : await CardFormAsync("CashAdvance", model, card);
         }
 
         [HttpGet]
-        public IActionResult ConfirmCashAdvance(CashAdvanceViewModel model)
+        public async Task<IActionResult> ConfirmCashAdvance(CashAdvanceViewModel model)
         {
+            var card = await GetOwnCardAsync(model.CardId);
+            if (card == null) return NotFound();
+
+            ViewBag.MaskedCardNumber = card.CardNumber.MaskCardNumber();
             ViewBag.Commission = model.Amount * 0.0625m;
             ViewBag.TotalCharge = model.Amount + (model.Amount * 0.0625m);
             return View(model);
@@ -404,29 +351,104 @@ namespace ArtemisBankingPro.WebApp.Controllers
         [HttpPost]
         public async Task<IActionResult> ExecuteCashAdvance(CashAdvanceViewModel model)
         {
-            if (!ModelState.IsValid)
+            var card = await GetOwnCardAsync(model.CardId);
+            if (card == null) return NotFound();
+
+            if (ModelState.IsValid)
             {
-                var data = await mediator.Send(new GetClientHomeDataQuery { ClientId = GetCurrentUserId() });
-                ViewBag.Accounts = data.Accounts;
-                return View("CashAdvance", model);
+                try
+                {
+                    var command = mapper.Map<CashAdvanceCommand>(model);
+                    command.CardNumber = card.CardNumber;
+                    command.UserId = GetCurrentUserId();
+                    await mediator.Send(command);
+                    TempData["SuccessMessage"] = "Avance de efectivo procesado con éxito.";
+                    return RedirectToAction("Index");
+                }
+                catch (Exception ex)
+                {
+                    ModelState.AddModelError(string.Empty, ex.Message);
+                }
             }
+
+            return await CardFormAsync("CashAdvance", model, card);
+        }
+
+        private Task<CreditCard> GetOwnCardAsync(int cardId) =>
+            mediator.Send(new GetClientCreditCardQuery { CardId = cardId, ClientId = CurrentClientId });
+
+        private async Task<IActionResult> CardFormAsync(string viewName, object model, CreditCard card)
+        {
+            await LoadAccountsAsync();
+            ViewBag.MaskedCardNumber = card.CardNumber.MaskCardNumber();
+            return View(viewName, model);
+        }
+
+        private async Task<IActionResult> TransferFormAsync(string viewName, ExpressTransactionViewModel model)
+        {
+            await LoadAccountsAsync();
+            return View(viewName, model);
+        }
+
+        private async Task LoadAccountsAsync()
+        {
+            var data = await mediator.Send(new GetClientHomeDataQuery { ClientId = GetCurrentUserId() });
+            ViewBag.Accounts = data.Accounts;
+        }
+
+        // Valida antes de confirmar. Si algo falla, deja el motivo en ModelState y devuelve null.
+        private async Task<TransferPreviewDto> PreviewTransferAsync(ExpressTransactionViewModel model, bool isBeneficiary, bool registerRejection)
+        {
+            if (!ModelState.IsValid) return null;
 
             try
             {
-                var command = mapper.Map<CashAdvanceCommand>(model);
-                command.UserId = GetCurrentUserId();
-                await mediator.Send(command);
-                TempData["SuccessMessage"] = "Avance de efectivo procesado con éxito.";
-                return RedirectToAction("Index");
+                return await mediator.Send(new PreviewTransferCommand
+                {
+                    SourceAccountNumber = model.SourceAccountNumber,
+                    DestinationAccountNumber = model.DestinationAccountNumber,
+                    Amount = model.Amount,
+                    ClientId = CurrentClientId,
+                    IsBeneficiary = isBeneficiary,
+                    RegisterRejection = registerRejection
+                });
             }
-            catch (Exception ex)
+            catch (BusinessException ex)
             {
                 ModelState.AddModelError(string.Empty, ex.Message);
+                return null;
+            }
+        }
+
+        private async Task<IActionResult> ConfirmTransferAsync(ExpressTransactionViewModel model, bool isBeneficiary, string formView)
+        {
+            var preview = await PreviewTransferAsync(model, isBeneficiary, registerRejection: false);
+            if (preview == null) return await TransferFormAsync(formView, model);
+
+            ViewBag.DestinationHolder = preview.DestinationHolderFullName;
+            return View(model);
+        }
+
+        private async Task<IActionResult> ExecuteTransferAsync(ExpressTransactionViewModel model, bool isBeneficiary, string formView, string successMessage)
+        {
+            if (ModelState.IsValid)
+            {
+                try
+                {
+                    var command = mapper.Map<TransferCommand>(model);
+                    command.IsBeneficiary = isBeneficiary;
+                    command.ClientId = GetCurrentUserId();
+                    var result = await mediator.Send(command);
+                    TempData["SuccessMessage"] = result.WarningMessage ?? successMessage;
+                    return RedirectToAction("Index");
+                }
+                catch (Exception ex)
+                {
+                    ModelState.AddModelError(string.Empty, ex.Message);
+                }
             }
 
-            var homeData = await mediator.Send(new GetClientHomeDataQuery { ClientId = GetCurrentUserId() });
-            ViewBag.Accounts = homeData.Accounts;
-            return View("CashAdvance", model);
+            return await TransferFormAsync(formView, model);
         }
     }
 }

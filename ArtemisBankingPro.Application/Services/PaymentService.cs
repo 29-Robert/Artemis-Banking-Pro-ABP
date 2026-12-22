@@ -65,7 +65,7 @@ namespace ArtemisBankingPro.Application.Services
                 isApproved = false;
                 rejectionReason = "La tarjeta de crédito se encuentra inactiva.";
             }
-            else if (IsCardExpired(card))
+            else if (card.IsExpired())
             {
                 isApproved = false;
                 rejectionReason = "La tarjeta de crédito se encuentra vencida.";
@@ -169,6 +169,7 @@ namespace ArtemisBankingPro.Application.Services
                     Type = TransactionType.Credito,
                     Amount = request.Amount,
                     Description = $"Acreditación Hermes Pay: {request.Description}",
+                    RelatedEntity = card.CardNumber[^4..],
                     Status = ArtemisBankingPro.Domain.Enums.TransactionStatus.Aprobada,
                     PerformedByUserId = currentUserId,
                     CreatedAt = DateTime.UtcNow
@@ -270,17 +271,6 @@ namespace ArtemisBankingPro.Application.Services
                 TotalCount = totalCount,
                 Data = dataDtos
             };
-        }
-
-        private static bool IsCardExpired(CreditCard card)
-        {
-            if (!int.TryParse(card.ExpirationYear, out var year) || !int.TryParse(card.ExpirationMonth, out var month))
-            {
-                return true;
-            }
-
-            var expirationDate = new DateTime(year, month, 1).AddMonths(1).AddSeconds(-1);
-            return DateTime.UtcNow > expirationDate;
         }
 
         private static bool ExpirationMatches(CreditCard card, ProcessPaymentRequestDto request) =>

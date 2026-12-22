@@ -41,6 +41,7 @@ namespace ArtemisBankingPro.Tests
             transactions.Verify(x => x.AddAsync(It.Is<Transaction>(t =>
                 t.Type == TransactionType.Credito &&
                 t.Amount == 500m &&
+                t.RelatedEntity == "DEPÓSITO" &&
                 t.Status == TransactionStatus.Aprobada)), Times.Once);
         }
 
@@ -404,6 +405,21 @@ namespace ArtemisBankingPro.Tests
 
             Assert.False(result.Approved);
             Assert.Equal("El monto ingresado excede el saldo disponible de la cuenta.", result.RejectionReason);
+        }
+
+        [Fact]
+        public async Task ProcessLoanPaymentAsync_UnknownSourceAccount_IsRejected_WithoutWritingToHistory()
+        {
+            var accounts = new Mock<ISavingsAccountRepository>();
+            var transactions = new Mock<ITransactionRepository>();
+            var service = CreateService(accounts, transactions);
+
+            var result = await service.ProcessLoanPaymentAsync(new PayLoanRequestDto { SourceAccountNumber = "999999999", LoanNumber = "123456789", Amount = 100m }, 2);
+
+            Assert.False(result.Approved);
+            Assert.Equal("El número de cuenta ingresado no corresponde a una cuenta válida.", result.RejectionReason);
+            // No existe la cuenta: guardar el movimiento violaría la clave foránea.
+            transactions.Verify(x => x.AddAsync(It.IsAny<Transaction>()), Times.Never);
         }
 
         // Helper

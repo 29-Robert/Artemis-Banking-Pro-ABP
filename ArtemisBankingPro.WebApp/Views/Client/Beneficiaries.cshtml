@@ -32,7 +32,7 @@
                     @if (!Model.Any())
                     {
                         <tr>
-                            <td colspan="3" class="text-center text-muted p-4">No tienes beneficiarios registrados.</td>
+                            <td colspan="3" class="text-center text-muted p-4">No tiene beneficiarios registrados.</td>
                         </tr>
                     }
                     else
@@ -44,7 +44,7 @@
                                 <td>@b.BeneficiaryAccountNumber</td>
                                 <td class="text-end pe-3">
                                     <a asp-action="TransferBeneficiary" asp-route-destAccount="@b.BeneficiaryAccountNumber" asp-route-alias="@b.Alias" class="btn btn-sm btn-success me-1">Transferir</a>
-                                    <form asp-action="RemoveBeneficiary" method="post" class="d-inline" onsubmit="return confirm('¿Está seguro de que desea eliminar este beneficiario?');">
+                                    <form asp-action="RemoveBeneficiary" method="post" class="d-inline" onsubmit="return confirm('¿Está seguro que desea eliminar este beneficiario?');">
                                         <input type="hidden" name="id" value="@b.Id" />
                                         <button type="submit" class="btn btn-sm btn-danger">Eliminar</button>
                                     </form>

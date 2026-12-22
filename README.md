@@ -191,13 +191,13 @@ dotnet ef migrations add NombreDelCambio -p ArtemisBankingPro.Persistence -s Art
 ## Pendientes
 
 - [ ] Configurar una cuenta de Gmail y probar el envío real de los correos ([cómo hacerlo](#configurar-el-correo)).
-- [ ] Recorrer en la aplicación web las partes que hasta ahora solo cubren los tests automáticos:
+- [x] Recorrer en la aplicación web las partes que hasta ahora solo cubren los tests automáticos:
   - transferencias entre cuentas;
   - beneficiarios;
   - pagos de tarjetas y préstamos desde el cajero.
-- [ ] Revisar el aspecto de las pantallas con cada rol.
-- [ ] Usar el servicio genérico (`IGenericService<T>`) en algún caso de uso: está registrado y probado, pero
-  ninguna pantalla lo utiliza todavía.
+- [x] Revisar el aspecto de las pantallas con cada rol.
+- [x] Corregir los fallos encontrados en ese recorrido.
+- [x] Usar el servicio genérico (`IGenericService<T>`): lo utilizan las consultas de usuarios.
 
 ## Integrantes
 

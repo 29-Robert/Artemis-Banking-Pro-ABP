@@ -1,6 +1,6 @@
 using ArtemisBankingPro.Application.DTOs;
+using ArtemisBankingPro.Application.Interfaces.Services;
 using ArtemisBankingPro.Domain.Entities;
-using ArtemisBankingPro.Domain.Interfaces.Repositories;
 using AutoMapper;
 using MediatR;
 using System.Linq;
@@ -15,12 +15,12 @@ namespace ArtemisBankingPro.Application.Features.Users.Queries.GetAllUsers
     }
 
     public class GetAllUsersQueryHandler(
-        IGenericRepository<User> userRepository,
+        IGenericService<User> userService,
         IMapper mapper) : IRequestHandler<GetAllUsersQuery, PagedUserResponseDto>
     {
         public async Task<PagedUserResponseDto> Handle(GetAllUsersQuery request, CancellationToken cancellationToken)
         {
-            var users = await userRepository.GetAllAsync();
+            var users = await userService.GetAllAsync();
 
             var query = users.Where(u => u.RoleId != (int)ArtemisBankingPro.Domain.Enums.Roles.Comercio).AsQueryable();
 

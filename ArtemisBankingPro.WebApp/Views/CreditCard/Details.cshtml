@@ -64,14 +64,14 @@
                         @foreach (var consumption in Model.Consumptions ?? new List<CreditCardConsumptionDto>())
                         {
                             <tr>
-                                <td>@consumption.Date.ToString("dd/MM/yyyy hh:mm tt")</td>
+                                <td>@BankClock.ToLocal(consumption.Date).ToString("dd/MM/yyyy hh:mm tt")</td>
                                 <td>@consumption.CommerceName</td>
                                 <td>RD$ @consumption.Amount.ToString("N2")</td>
                                 <td>
                                     @{
-                                        var consumptionBadge = consumption.Status == "APROBADO" ? "bg-success" : "bg-danger";
+                                        var consumptionApproved = consumption.Status.StartsWith("APROB");
                                     }
-                                    <span class="badge @consumptionBadge">@consumption.Status</span>
+                                    <span class="badge @(consumptionApproved ? "bg-success" : "bg-danger")">@(consumptionApproved ? "APROBADO" : "RECHAZADO")</span>
                                 </td>
                             </tr>
                         }

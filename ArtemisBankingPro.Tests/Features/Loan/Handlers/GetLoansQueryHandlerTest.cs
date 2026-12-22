@@ -123,7 +123,7 @@ namespace ArtemisBankingPro.Tests.Queries
         }
 
         [Fact]
-        public async Task Handle_SetsClientPaymentStatusAtrasado_WhenAnyInstallmentIsLate()
+        public async Task Handle_SetsClientPaymentStatusEnMora_WhenAnyInstallmentIsLate()
         {
             var loan = BuildLoan(1, "111111111", "001", "Activo", DateTime.UtcNow, new List<LoanInstallment>
             {
@@ -137,7 +137,7 @@ namespace ArtemisBankingPro.Tests.Queries
 
             var result = await handler.Handle(query, CancellationToken.None);
 
-            Assert.Equal("Atrasado", result.Items[0].ClientPaymentStatus);
+            Assert.Equal("En mora", result.Items[0].ClientPaymentStatus);
         }
 
         [Fact]
@@ -154,7 +154,7 @@ namespace ArtemisBankingPro.Tests.Queries
 
             var result = await handler.Handle(query, CancellationToken.None);
 
-            Assert.Equal("Al Día", result.Items[0].ClientPaymentStatus);
+            Assert.Equal("Al día", result.Items[0].ClientPaymentStatus);
         }
 
         [Fact]
