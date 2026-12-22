@@ -11,6 +11,16 @@ namespace ArtemisBankingPro.Application.Features.Accounts.Commands
     {
         public Task<TransferPreviewDto> Handle(PreviewTransferCommand request, CancellationToken cancellationToken)
         {
+            if (request.IsOwnAccount)
+            {
+                return transactionService.PreviewOwnAccountAsync(new OwnAccountTransferDto
+                {
+                    SourceAccountNumber = request.SourceAccountNumber,
+                    DestinationAccountNumber = request.DestinationAccountNumber,
+                    Amount = request.Amount
+                }, request.ClientId, request.RegisterRejection);
+            }
+
             var dto = new ExpressTransactionDto
             {
                 SourceAccountNumber = request.SourceAccountNumber,

@@ -1,4 +1,4 @@
-@model IEnumerable<Beneficiary>
+@model IEnumerable<ArtemisBankingPro.Application.DTOs.Beneficiaries.BeneficiaryDto>
 @{
     ViewData["Title"] = "Mis Beneficiarios";
 }
@@ -23,7 +23,8 @@
             <table class="table mb-0 table-striped align-middle">
                 <thead>
                     <tr>
-                        <th class="ps-3">Nombre / Alias</th>
+                        <th class="ps-3">Nombre</th>
+                        <th>Apellido</th>
                         <th>Número de Cuenta</th>
                         <th class="text-end pe-3">Acciones</th>
                     </tr>
@@ -32,7 +33,7 @@
                     @if (!Model.Any())
                     {
                         <tr>
-                            <td colspan="3" class="text-center text-muted p-4">No tiene beneficiarios registrados.</td>
+                            <td colspan="4" class="text-center text-muted p-4">No tiene beneficiarios registrados.</td>
                         </tr>
                     }
                     else
@@ -40,10 +41,11 @@
                         @foreach (var b in Model)
                         {
                             <tr>
-                                <td class="ps-3 fw-bold">@b.Alias</td>
-                                <td>@b.BeneficiaryAccountNumber</td>
+                                <td class="ps-3 fw-bold">@b.FirstName</td>
+                                <td class="fw-bold">@b.LastName</td>
+                                <td>@b.AccountNumber</td>
                                 <td class="text-end pe-3">
-                                    <a asp-action="TransferBeneficiary" asp-route-destAccount="@b.BeneficiaryAccountNumber" asp-route-alias="@b.Alias" class="btn btn-sm btn-success me-1">Transferir</a>
+                                    <a asp-action="TransferBeneficiary" asp-route-destAccount="@b.AccountNumber" class="btn btn-sm btn-success me-1">Transferir</a>
                                     <form asp-action="RemoveBeneficiary" method="post" class="d-inline" onsubmit="return confirm('¿Está seguro que desea eliminar este beneficiario?');">
                                         <input type="hidden" name="id" value="@b.Id" />
                                         <button type="submit" class="btn btn-sm btn-danger">Eliminar</button>

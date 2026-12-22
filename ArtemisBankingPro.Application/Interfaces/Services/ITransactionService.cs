@@ -17,6 +17,9 @@ namespace ArtemisBankingPro.Application.Interfaces.Services
         /// <summary>Valida la transacción sin mover dinero, para la pantalla de confirmación.</summary>
         Task<TransferPreviewDto> PreviewExpressAsync(ExpressTransactionDto dto, int clientId, bool registerRejection);
 
+        /// <summary>Valida la transferencia entre cuentas propias sin mover dinero.</summary>
+        Task<TransferPreviewDto> PreviewOwnAccountAsync(OwnAccountTransferDto dto, int clientId, bool registerRejection);
+
         Task<AccountResponseDto> OwnAccountTransferAsync(OwnAccountTransferDto dto, string clientId);
     }
 }

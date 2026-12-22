@@ -12,8 +12,7 @@ namespace ArtemisBankingPro.Application.Features.Accounts.Commands
         {
             var dto = new CreateBeneficiaryDto
             {
-                AccountNumber = request.AccountNumber,
-                Alias = request.Alias
+                AccountNumber = request.AccountNumber
             };
             return await beneficiaryService.AddBeneficiaryAsync(request.ClientId, dto);
         }

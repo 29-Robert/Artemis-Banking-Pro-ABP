@@ -51,8 +51,7 @@ namespace ArtemisBankingPro.Tests.Services
             int clientId = 1;
             var dto = new CreateBeneficiaryDto
             {
-                AccountNumber = "987654321",
-                Alias = "My Friend"
+                AccountNumber = "987654321"
             };
 
             var targetAccount = new SavingsAccount
@@ -75,7 +74,7 @@ namespace ArtemisBankingPro.Tests.Services
             // Assert
             result.Should().NotBeNull();
             result.AccountNumber.Should().Be("987654321");
-            result.Alias.Should().Be("My Friend");
+            (result.FirstName, result.LastName).Should().Be(("Friend", "User"));
 
             _mockBeneficiaryRepo.Verify(r => r.AddAsync(It.IsAny<Beneficiary>()), Times.Once);
             _mockBeneficiaryRepo.Verify(r => r.SaveChangesAsync(), Times.Once);
@@ -88,8 +87,7 @@ namespace ArtemisBankingPro.Tests.Services
             int clientId = 1;
             var dto = new CreateBeneficiaryDto
             {
-                AccountNumber = "111111111",
-                Alias = "My Self"
+                AccountNumber = "111111111"
             };
 
             var targetAccount = new SavingsAccount
@@ -119,8 +117,7 @@ namespace ArtemisBankingPro.Tests.Services
             int clientId = 1;
             var dto = new CreateBeneficiaryDto
             {
-                AccountNumber = "987654321",
-                Alias = "My Friend"
+                AccountNumber = "987654321"
             };
 
             var targetAccount = new SavingsAccount
@@ -148,8 +145,7 @@ namespace ArtemisBankingPro.Tests.Services
             int clientId = 1;
             var dto = new CreateBeneficiaryDto
             {
-                AccountNumber = "987654321",
-                Alias = "My Friend"
+                AccountNumber = "987654321"
             };
 
             var targetAccount = new SavingsAccount

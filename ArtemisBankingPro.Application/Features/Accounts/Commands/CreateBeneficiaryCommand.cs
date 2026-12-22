@@ -7,6 +7,5 @@ namespace ArtemisBankingPro.Application.Features.Accounts.Commands
     {
         public int ClientId { get; set; }
         public string AccountNumber { get; set; } = string.Empty;
-        public string Alias { get; set; } = string.Empty;
     }
 }

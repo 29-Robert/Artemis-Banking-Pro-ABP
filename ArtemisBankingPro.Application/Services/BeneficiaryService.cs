@@ -65,7 +65,8 @@ namespace ArtemisBankingPro.Application.Services
             {
                 ClientId = clientId,
                 BeneficiaryAccountNumber = dto.AccountNumber,
-                Alias = dto.Alias,
+                // El nombre siempre es el del titular de la cuenta; el cliente no lo escribe.
+                Alias = $"{targetAccount.User?.FirstName} {targetAccount.User?.LastName}".Trim(),
                 CreatedAt = DateTime.UtcNow
             };
 
@@ -77,7 +78,8 @@ namespace ArtemisBankingPro.Application.Services
             {
                 Id = beneficiary.Id,
                 AccountNumber = beneficiary.BeneficiaryAccountNumber,
-                Alias = beneficiary.Alias
+                FirstName = targetAccount.User?.FirstName ?? string.Empty,
+                LastName = targetAccount.User?.LastName ?? string.Empty
             };
         }
 

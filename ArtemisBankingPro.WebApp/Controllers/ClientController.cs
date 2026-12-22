@@ -16,6 +16,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Security.Claims;
 using System.Threading.Tasks;
 
@@ -91,25 +92,17 @@ namespace ArtemisBankingPro.WebApp.Controllers
         [HttpPost]
         public async Task<IActionResult> TransferOwn(OwnAccountTransferViewModel model)
         {
-            if (model.SourceAccountNumber == model.DestinationAccountNumber)
-            {
-                ModelState.AddModelError(string.Empty, "La cuenta de origen y la cuenta de destino no pueden ser la misma.");
-            }
-
-            if (!ModelState.IsValid)
-            {
-                var data = await mediator.Send(new GetClientHomeDataQuery { ClientId = GetCurrentUserId() });
-                ViewBag.Accounts = data.Accounts;
-                return View(model);
-            }
-
-            return RedirectToAction("ConfirmTransferOwn", model);
+            var preview = await PreviewOwnTransferAsync(model, registerRejection: true);
+            return preview == null
+                ? await TransferFormAsync("TransferOwn", model)
+                : RedirectToAction("ConfirmTransferOwn", model);
         }
 
         [HttpGet]
-        public IActionResult ConfirmTransferOwn(OwnAccountTransferViewModel model)
+        public async Task<IActionResult> ConfirmTransferOwn(OwnAccountTransferViewModel model)
         {
-            return View(model);
+            var preview = await PreviewOwnTransferAsync(model, registerRejection: false);
+            return preview == null ? await TransferFormAsync("TransferOwn", model) : View(model);
         }
 
         [HttpPost]
@@ -219,14 +212,14 @@ namespace ArtemisBankingPro.WebApp.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> TransferBeneficiary(string destAccount, string alias)
+        public async Task<IActionResult> TransferBeneficiary(string destAccount)
         {
-            var data = await mediator.Send(new GetClientHomeDataQuery { ClientId = GetCurrentUserId() });
-            ViewBag.Accounts = data.Accounts;
-            ViewBag.Alias = alias;
+            var beneficiaries = await mediator.Send(new GetBeneficiariesByClientIdQuery { ClientId = CurrentClientId });
+            var beneficiary = beneficiaries.FirstOrDefault(b => b.AccountNumber == destAccount);
+            if (beneficiary == null) return NotFound();
 
-            var model = new ExpressTransactionViewModel { DestinationAccountNumber = destAccount };
-            return View(model);
+            ViewBag.HolderName = $"{beneficiary.FirstName} {beneficiary.LastName}";
+            return await TransferFormAsync("TransferBeneficiary", new ExpressTransactionViewModel { DestinationAccountNumber = destAccount });
         }
 
         [HttpPost]
@@ -384,7 +377,7 @@ namespace ArtemisBankingPro.WebApp.Controllers
             return View(viewName, model);
         }
 
-        private async Task<IActionResult> TransferFormAsync(string viewName, ExpressTransactionViewModel model)
+        private async Task<IActionResult> TransferFormAsync(string viewName, object model)
         {
             await LoadAccountsAsync();
             return View(viewName, model);
@@ -396,22 +389,35 @@ namespace ArtemisBankingPro.WebApp.Controllers
             ViewBag.Accounts = data.Accounts;
         }
 
+        private Task<TransferPreviewDto> PreviewOwnTransferAsync(OwnAccountTransferViewModel model, bool registerRejection) =>
+            SendPreviewAsync(new PreviewTransferCommand
+            {
+                SourceAccountNumber = model.SourceAccountNumber,
+                DestinationAccountNumber = model.DestinationAccountNumber,
+                Amount = model.Amount,
+                IsOwnAccount = true,
+                RegisterRejection = registerRejection
+            });
+
+        private Task<TransferPreviewDto> PreviewTransferAsync(ExpressTransactionViewModel model, bool isBeneficiary, bool registerRejection) =>
+            SendPreviewAsync(new PreviewTransferCommand
+            {
+                SourceAccountNumber = model.SourceAccountNumber,
+                DestinationAccountNumber = model.DestinationAccountNumber,
+                Amount = model.Amount,
+                IsBeneficiary = isBeneficiary,
+                RegisterRejection = registerRejection
+            });
+
         // Valida antes de confirmar. Si algo falla, deja el motivo en ModelState y devuelve null.
-        private async Task<TransferPreviewDto> PreviewTransferAsync(ExpressTransactionViewModel model, bool isBeneficiary, bool registerRejection)
+        private async Task<TransferPreviewDto> SendPreviewAsync(PreviewTransferCommand command)
         {
             if (!ModelState.IsValid) return null;
 
+            command.ClientId = CurrentClientId;
             try
             {
-                return await mediator.Send(new PreviewTransferCommand
-                {
-                    SourceAccountNumber = model.SourceAccountNumber,
-                    DestinationAccountNumber = model.DestinationAccountNumber,
-                    Amount = model.Amount,
-                    ClientId = CurrentClientId,
-                    IsBeneficiary = isBeneficiary,
-                    RegisterRejection = registerRejection
-                });
+                return await mediator.Send(command);
             }
             catch (BusinessException ex)
             {

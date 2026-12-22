@@ -32,5 +32,19 @@ namespace ArtemisBankingPro.Tests.Repositories
             Assert.Single(listA);
             Assert.Empty(listB);
         }
+
+        [Fact]
+        public async Task GetWithHolder_ReturnsTheAccountOwnersName()
+        {
+            // La cuenta 100200300 es del cliente 3 de los datos iniciales.
+            var owner = (await DbContext.Users.FindAsync(3))!;
+            await _repository.AddAsync(new Beneficiary { ClientId = 1, Alias = "otro nombre", BeneficiaryAccountNumber = "100200300" });
+            await DbContext.SaveChangesAsync();
+
+            var item = Assert.Single(await _repository.GetWithHolderByClientAsync(1));
+
+            Assert.Equal((owner.FirstName, owner.LastName, "100200300"), (item.FirstName, item.LastName, item.AccountNumber));
+            Assert.Empty(await _repository.GetWithHolderByClientAsync(2));
+        }
     }
 }

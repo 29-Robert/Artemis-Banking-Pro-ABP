@@ -210,6 +210,25 @@ namespace ArtemisBankingPro.Tests.Services
             _mockUserRepo.Setup(r => r.GetByIdAsync(It.IsAny<int>())).ReturnsAsync((int id) => new User { Id = id, IsActive = true, Email = $"{id}@test.com", FirstName = "Ana", LastName = "Díaz" });
         }
 
+        [Theory]
+        [InlineData(10, true, 1)]   // cuenta propia: se registra el rechazo
+        [InlineData(10, false, 0)]
+        [InlineData(99, true, 0)]   // cuenta ajena: no se escribe en su historial
+        public async Task PreviewOwnAccountAsync_Rejected_IsRecordedOnlyInTheClientsAccount(int ownerId, bool register, int expected)
+        {
+            _mockAccountRepo.Setup(r => r.CountActiveAccountsByClientIdAsync(10)).ReturnsAsync(2);
+            _mockUserRepo.Setup(r => r.GetByIdAsync(10)).ReturnsAsync(new User { Id = 10, IsActive = true });
+            foreach (var number in new[] { "10001", "10002" })
+                _mockAccountRepo.Setup(r => r.GetByAccountNumberAsync(number)).ReturnsAsync(new SavingsAccount { AccountNumber = number, Balance = 5m, Status = AccountStatus.Activa, UserId = ownerId });
+
+            var act = () => _service.PreviewOwnAccountAsync(new OwnAccountTransferDto { SourceAccountNumber = "10001", DestinationAccountNumber = "10002", Amount = 50m }, 10, register);
+
+            await act.Should().ThrowAsync<Exception>().WithMessage(ownerId == 10
+                ? "No dispone del monto requerido en la cuenta seleccionada."
+                : "Las cuentas seleccionadas no son válidas o no le pertenecen.");
+            _mockTransactionRepo.Verify(r => r.AddAsync(It.Is<Transaction>(t => t.Status == TransactionStatus.Rechazada)), Times.Exactly(expected));
+        }
+
         private static ExpressTransactionDto Express(decimal amount) => new() { SourceAccountNumber = "10001", DestinationAccountNumber = "20002", Amount = amount };
 
         [Fact]

@@ -52,56 +52,27 @@ namespace ArtemisBankingPro.Application.Services
         public Task<TransferPreviewDto> PreviewExpressAsync(ExpressTransactionDto dto, int clientId, bool registerRejection) =>
             _clientTransfers.PreviewAsync(dto, clientId, ExpressTexts, registerRejection);
 
+        public async Task<TransferPreviewDto> PreviewOwnAccountAsync(OwnAccountTransferDto dto, int clientId, bool registerRejection)
+        {
+            var (rejection, _, destAccount) = await ValidateOwnTransferAsync(dto, clientId);
+            if (rejection != null)
+            {
+                if (registerRejection) await LogRejectedTransactionAsync(dto, clientId, rejection);
+                throw new BusinessException(rejection);
+            }
+
+            return new TransferPreviewDto { DestinationHolderFullName = $"{destAccount.User?.FirstName} {destAccount.User?.LastName}".Trim() };
+        }
+
         public async Task<AccountResponseDto> OwnAccountTransferAsync(OwnAccountTransferDto dto, string clientId)
         {
             int idCliente = int.Parse(clientId);
 
-            if (dto.SourceAccountNumber == dto.DestinationAccountNumber)
+            var (rejection, sourceAccount, destAccount) = await ValidateOwnTransferAsync(dto, idCliente);
+            if (rejection != null)
             {
-                await LogRejectedTransactionAsync(dto.SourceAccountNumber, dto.Amount, "La cuenta de origen y la cuenta de destino no pueden ser la misma.", dto.DestinationAccountNumber);
-                return new AccountResponseDto { IsSuccess = false, Message = "La cuenta de origen y la cuenta de destino no pueden ser la misma." };
-            }
-
-            if (dto.Amount <= 0)
-            {
-                await LogRejectedTransactionAsync(dto.SourceAccountNumber, dto.Amount, "El monto a transferir debe ser mayor que cero.", dto.DestinationAccountNumber);
-                return new AccountResponseDto { IsSuccess = false, Message = "El monto a transferir debe ser mayor que cero." };
-            }
-
-            var activeAccountsCount = await _accountRepository.CountActiveAccountsByClientIdAsync(idCliente);
-            if (activeAccountsCount < 2)
-            {
-                return new AccountResponseDto { IsSuccess = false, Message = "Debe tener al menos dos cuentas de ahorro activas para realizar una transferencia entre cuentas." };
-            }
-
-            var sourceAccount = await _accountRepository.GetByAccountNumberAsync(dto.SourceAccountNumber);
-            var destAccount = await _accountRepository.GetByAccountNumberAsync(dto.DestinationAccountNumber);
-
-            if (sourceAccount == null || sourceAccount.UserId != idCliente || destAccount == null || destAccount.UserId != idCliente)
-            {
-                return new AccountResponseDto { IsSuccess = false, Message = "Las cuentas seleccionadas no son válidas o no le pertenecen." };
-            }
-
-            if (sourceAccount.Status == AccountStatus.Cancelada || destAccount.Status == AccountStatus.Cancelada)
-            {
-                return new AccountResponseDto { IsSuccess = false, Message = "Operación denegada. Una o ambas cuentas se encuentran canceladas." };
-            }
-
-            if (sourceAccount.IsBlocked || destAccount.IsBlocked)
-            {
-                return new AccountResponseDto { IsSuccess = false, Message = "Operación denegada. Una o ambas cuentas se encuentran bloqueadas." };
-            }
-
-            var user = await _userRepository.GetByIdAsync(idCliente);
-            if (user == null || !user.IsActive)
-            {
-                return new AccountResponseDto { IsSuccess = false, Message = "El usuario de la cuenta no se encuentra activo." };
-            }
-
-            if (sourceAccount.Balance - sourceAccount.BlockedAmount < dto.Amount)
-            {
-                await LogRejectedTransactionAsync(dto.SourceAccountNumber, dto.Amount, "No dispone del monto requerido en la cuenta seleccionada.", dto.DestinationAccountNumber);
-                return new AccountResponseDto { IsSuccess = false, Message = "No dispone del monto requerido en la cuenta seleccionada." };
+                await LogRejectedTransactionAsync(dto, idCliente, rejection);
+                return new AccountResponseDto { IsSuccess = false, Message = rejection };
             }
 
             await _unitOfWork.BeginTransactionAsync();
@@ -175,24 +146,55 @@ namespace ArtemisBankingPro.Application.Services
             }
         }
 
-        private async Task LogRejectedTransactionAsync(string sourceAccountNumber, decimal amount, string reason, string destinationAccountNumber)
+        // Devuelve el motivo de rechazo, o null si la transferencia puede hacerse.
+        private async Task<(string? Rejection, SavingsAccount Source, SavingsAccount Destination)> ValidateOwnTransferAsync(OwnAccountTransferDto dto, int clientId)
         {
-            var sourceAccount = await _accountRepository.GetByAccountNumberAsync(sourceAccountNumber);
-            if (sourceAccount != null)
+            if (dto.SourceAccountNumber == dto.DestinationAccountNumber)
+                return ("La cuenta de origen y la cuenta de destino no pueden ser la misma.", null!, null!);
+
+            if (dto.Amount <= 0)
+                return ("El monto a transferir debe ser mayor que cero.", null!, null!);
+
+            if (await _accountRepository.CountActiveAccountsByClientIdAsync(clientId) < 2)
+                return ("Debe tener al menos dos cuentas de ahorro activas para realizar una transferencia entre cuentas.", null!, null!);
+
+            var source = await _accountRepository.GetByAccountNumberAsync(dto.SourceAccountNumber);
+            var destination = await _accountRepository.GetByAccountNumberAsync(dto.DestinationAccountNumber);
+
+            string? rejection = null;
+            if (source == null || source.UserId != clientId || destination == null || destination.UserId != clientId)
+                rejection = "Las cuentas seleccionadas no son válidas o no le pertenecen.";
+            else if (source.Status == AccountStatus.Cancelada || destination.Status == AccountStatus.Cancelada)
+                rejection = "Operación denegada. Una o ambas cuentas se encuentran canceladas.";
+            else if (source.IsBlocked || destination.IsBlocked)
+                rejection = "Operación denegada. Una o ambas cuentas se encuentran bloqueadas.";
+            else if (await _userRepository.GetByIdAsync(clientId) is not { IsActive: true })
+                rejection = "El usuario de la cuenta no se encuentra activo.";
+            else if (source.Balance - source.BlockedAmount < dto.Amount)
+                rejection = "No dispone del monto requerido en la cuenta seleccionada.";
+
+            return (rejection, source!, destination!);
+        }
+
+        // Solo se escribe en el historial de una cuenta del propio cliente.
+        private async Task LogRejectedTransactionAsync(OwnAccountTransferDto dto, int clientId, string reason)
+        {
+            var sourceAccount = await _accountRepository.GetByAccountNumberAsync(dto.SourceAccountNumber);
+            if (sourceAccount != null && sourceAccount.UserId == clientId)
             {
                 var rejectedTransaction = new Transaction
                 {
                     AccountNumber = sourceAccount.AccountNumber,
                     Type = TransactionType.Debito,
-                    Amount = amount,
+                    Amount = dto.Amount,
                     Status = TransactionStatus.Rechazada,
                     Description = reason,
-                    RelatedEntity = destinationAccountNumber,
+                    RelatedEntity = dto.DestinationAccountNumber,
                     CreatedAt = DateTime.UtcNow
                 };
                 await _transactionRepository.AddAsync(rejectedTransaction);
                 await _transactionRepository.SaveChangesAsync();
-                _logger.LogWarning("Transacción RECHAZADA. Cuenta: {Account}, Monto: RD$ {Amount:N2}, Razón: {Reason}", sourceAccountNumber, amount, reason);
+                _logger.LogWarning("Transacción RECHAZADA. Cuenta: {Account}, Monto: RD$ {Amount:N2}, Razón: {Reason}", dto.SourceAccountNumber, dto.Amount, reason);
             }
         }
     }
