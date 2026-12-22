@@ -1,3 +1,4 @@
+using ArtemisBankingPro.Domain.Enums;
 using ArtemisBankingPro.Application.DTOs;
 using ArtemisBankingPro.Application.Features.Accounts.Commands;
 using ArtemisBankingPro.Application.Features.Accounts.Queries;
@@ -15,7 +16,7 @@ using System.Threading.Tasks;
 
 namespace ArtemisBankingPro.WebApp.Controllers
 {
-    [Authorize(Roles = "Cliente")]
+    [Authorize(Roles = nameof(Roles.Cliente))]
     public class ClientController(IMediator mediator, IMapper mapper) : Controller
     {
         private string GetCurrentUserId() => User.FindFirstValue(ClaimTypes.NameIdentifier);

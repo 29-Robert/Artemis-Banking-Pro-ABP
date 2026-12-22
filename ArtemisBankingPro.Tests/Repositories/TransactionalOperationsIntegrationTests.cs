@@ -29,13 +29,8 @@ namespace ArtemisBankingPro.Tests.Repositories
                     DbContext.SavingsAccounts.Update(sourceAccount);
                     await DbContext.SaveChangesAsync();
 
+                    // Falla antes de acreditar al destino y de hacer commit.
                     throw new InvalidOperationException("Fallo forzado en base de datos.");
-
-                    destAccount.Balance += 300m;
-                    DbContext.SavingsAccounts.Update(destAccount);
-                    await DbContext.SaveChangesAsync();
-
-                    await transaction.CommitAsync();
                 }
                 catch
                 {

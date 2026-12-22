@@ -8,7 +8,7 @@ using MediatR;
 
 namespace ArtemisBankingPro.Application.Features.CreditCard.Commands
 {
-    public class AssignCreditCardCommand : IRequest<CreditCardCreatedResponseDto>
+    public class AssignCreditCardCommand : IRequest<CreditCardResponseDto>
     {
         public string ClientId { get; set; }
         public decimal CreditLimit { get; set; }

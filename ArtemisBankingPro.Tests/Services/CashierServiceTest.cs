@@ -260,7 +260,6 @@ namespace ArtemisBankingPro.Tests
         [Fact]
         public async Task GetHomeIndicatorsAsync_CountsCorrectly_AfterBugFix()
         {
-            var today = DateTime.UtcNow.Date;
             var todaysTransactions = new List<Transaction>
     {
         new() { Type = TransactionType.Credito, Description = "DEPÓSITO", Status = TransactionStatus.Aprobada },
@@ -270,7 +269,8 @@ namespace ArtemisBankingPro.Tests
     };
 
             var transactions = new Mock<ITransactionRepository>();
-            transactions.Setup(x => x.GetByPerformedUserAndDateAsync(2, today)).ReturnsAsync(todaysTransactions);
+            var (from, to) = ArtemisBankingPro.Application.Common.BankClock.TodayUtcRange();
+            transactions.Setup(x => x.GetByPerformedUserAndDateRangeAsync(2, It.Is<DateTime>(d => Math.Abs((d - from).TotalMinutes) < 1), It.IsAny<DateTime>())).ReturnsAsync(todaysTransactions);
 
             var accounts = new Mock<ISavingsAccountRepository>();
             var service = CreateService(accounts, transactions);

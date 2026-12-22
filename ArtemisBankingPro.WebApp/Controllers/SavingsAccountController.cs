@@ -16,7 +16,7 @@ using System.Threading.Tasks;
 
 namespace ArtemisBankingPro.WebApp.Controllers
 {
-    [Authorize(Roles = "Administrador")]
+    [Authorize(Roles = nameof(Roles.Administrador))]
     public class SavingsAccountController(IMediator mediator, IMapper mapper) : Controller
     {
         [HttpGet]

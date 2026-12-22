@@ -1,4 +1,5 @@
-﻿using ArtemisBankingPro.Infrastructure.ErrorHandling;
+﻿using ArtemisBankingPro.Domain.Enums;
+using ArtemisBankingPro.Infrastructure.ErrorHandling;
 using ArtemisBankingPro.WebApp.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics;
@@ -19,7 +20,7 @@ namespace ArtemisBankingPro.WebApp.Controllers
 
         public IActionResult Index()
         {
-            if (User.IsInRole("Administrador"))
+            if (User.IsInRole(nameof(Roles.Administrador)))
             {
                 return RedirectToAction("Index", "Admin");
             }

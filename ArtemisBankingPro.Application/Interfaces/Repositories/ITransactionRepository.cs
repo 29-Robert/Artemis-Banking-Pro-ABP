@@ -13,7 +13,8 @@ namespace ArtemisBankingPro.Application.Interfaces.Repositories
     {
         Task<IEnumerable<Transaction>> GetPagedByAccountAsync(string accountNumber, int page, int pageSize);
         Task AddCrossEntryAsync(Transaction debit, Transaction credit);
-        Task<IEnumerable<Transaction>> GetByPerformedUserAndDateAsync(int cashierId,DateTime date);
+        /// <summary>Transacciones hechas por el usuario entre fromUtc (incluido) y toUtc (excluido).</summary>
+        Task<IEnumerable<Transaction>> GetByPerformedUserAndDateRangeAsync(int cashierId, DateTime fromUtc, DateTime toUtc);
         Task<IReadOnlyList<Transaction>> GetAllApprovedAsync();
     }
 }

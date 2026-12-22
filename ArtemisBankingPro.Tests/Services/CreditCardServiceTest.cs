@@ -90,13 +90,13 @@ namespace ArtemisBankingPro.Tests.Services
             // Arrange
             var request = new CreateCreditCardRequestDto { ClientId = "1", CreditLimit = 50000 };
             var client = new User { Id = 1, IsActive = true, Email = "test@test.com" };
-            var cardResponse = new CreditCardCreatedResponseDto { CreditLimit = 50000 };
+            var cardResponse = new CreditCardResponseDto { CreditLimit = 50000 };
 
             _mockUserRepository.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(client);
             _mockCreditCardRepository.Setup(r => r.GetByCardNumberAsync(It.IsAny<string>()))
                 .ReturnsAsync((CreditCard)null); // Simula que el número generado es único
 
-            _mockMapper.Setup(m => m.Map<CreditCardCreatedResponseDto>(It.IsAny<CreditCard>()))
+            _mockMapper.Setup(m => m.Map<CreditCardResponseDto>(It.IsAny<CreditCard>()))
                 .Returns(cardResponse);
 
             // Act

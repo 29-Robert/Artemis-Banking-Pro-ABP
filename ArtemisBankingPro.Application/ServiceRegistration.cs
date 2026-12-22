@@ -20,17 +20,15 @@ namespace ArtemisBankingPro.Application
 
             services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
 
-            services.AddTransient<ISavingsAccountService, SavingsAccountService>();
-            services.AddTransient<ITransactionService, TransactionService>();
-            services.AddTransient<ICreditCardService, CreditCardService>();
-            services.AddTransient<ILoanService, LoanService>();
-            
-            // New services registered
-            services.AddTransient<IBeneficiaryService, BeneficiaryService>();
-            services.AddTransient<ICashierService, CashierService>();
-            services.AddTransient<ICommerceService, CommerceService>();
-            services.AddTransient<IPaymentService, PaymentService>();
-
+            // Servicios de negocio: Scoped, igual que los repositorios y el DbContext que usan.
+            services.AddScoped<ISavingsAccountService, SavingsAccountService>();
+            services.AddScoped<ITransactionService, TransactionService>();
+            services.AddScoped<ICreditCardService, CreditCardService>();
+            services.AddScoped<ILoanService, LoanService>();
+            services.AddScoped<IBeneficiaryService, BeneficiaryService>();
+            services.AddScoped<ICashierService, CashierService>();
+            services.AddScoped<ICommerceService, CommerceService>();
+            services.AddScoped<IPaymentService, PaymentService>();
         }
     }
 }

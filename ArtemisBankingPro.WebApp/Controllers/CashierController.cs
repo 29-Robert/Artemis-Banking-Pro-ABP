@@ -1,3 +1,4 @@
+using ArtemisBankingPro.Domain.Enums;
 using ArtemisBankingPro.Application.Features.Accounts.Commands;
 using ArtemisBankingPro.Application.Features.Accounts.Queries;
 using ArtemisBankingPro.WebApp.ViewModels;
@@ -11,7 +12,7 @@ using ArtemisBankingPro.Application.Interfaces.Services;
 
 namespace ArtemisBankingPro.WebApp.Controllers
 {
-    [Authorize(Roles = "Cajero")]
+    [Authorize(Roles = nameof(Roles.Cajero))]
     public class CashierController(IMediator mediator, IMapper mapper, ICashierService cashierService) : Controller
     {
         public async Task<IActionResult> Index()

@@ -1,3 +1,4 @@
+using ArtemisBankingPro.Domain.Enums;
 using ArtemisBankingPro.Application.DTOs.Commerces;
 using ArtemisBankingPro.Application.Features.Commerces.Commands;
 using ArtemisBankingPro.Application.Features.Commerces.Queries;
@@ -16,7 +17,7 @@ namespace ArtemisBankingPro.WebApi.Controllers
     /// </summary>
     [ApiController]
     [Route("api/[controller]")]
-    [Authorize(Roles = "Administrador")]
+    [Authorize(Roles = nameof(Roles.Administrador))]
     [Consumes("application/json")]
     [Produces("application/json")]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]

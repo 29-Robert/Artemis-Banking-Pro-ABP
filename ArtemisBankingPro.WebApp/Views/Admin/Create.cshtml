@@ -73,9 +73,9 @@
                             <label asp-for="RoleId" class="form-label fw-semibold">Rol del Usuario</label>
                             <select asp-for="RoleId" class="form-select" id="roleSelect">
                                 <option value="">Seleccione un rol...</option>
-                                <option value="1">Administrador</option>
-                                <option value="2">Cajero</option>
-                                <option value="3">Cliente</option>
+                                <option value="@((int)Roles.Administrador)">Administrador</option>
+                                <option value="@((int)Roles.Cajero)">Cajero</option>
+                                <option value="@((int)Roles.Cliente)">Cliente</option>
                             </select>
                             <span asp-validation-for="RoleId" class="text-danger small"></span>
                         </div>

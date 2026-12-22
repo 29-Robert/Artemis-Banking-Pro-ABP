@@ -1,3 +1,4 @@
+using ArtemisBankingPro.Domain.Enums;
 using ArtemisBankingPro.Application.Validators;
 using FluentValidation;
 
@@ -30,7 +31,7 @@ namespace ArtemisBankingPro.Application.Features.Users.Commands.CreateUser
                 .StrongPassword();
 
             RuleFor(p => p.RoleId)
-                .InclusiveBetween(1, 4).WithMessage("Rol inválido. Debe ser entre 1 y 4.");
+                .Must(r => Enum.IsDefined(typeof(Roles), r)).WithMessage("Rol inválido.");
         }
     }
 }

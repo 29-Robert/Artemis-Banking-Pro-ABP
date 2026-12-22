@@ -1,4 +1,5 @@
-﻿using ArtemisBankingPro.Application.DTOs.CreditCard;
+﻿using ArtemisBankingPro.Domain.Enums;
+using ArtemisBankingPro.Application.DTOs.CreditCard;
 using ArtemisBankingPro.Application.Features.CreditCard.Commands;
 using ArtemisBankingPro.Application.Features.CreditCard.Queries;
 using ArtemisBankingPro.WebApp.ViewModels;
@@ -10,7 +11,7 @@ using System.Security.Claims;
 
 namespace ArtemisBankingPro.WebApp.Controllers
 {
-    [Authorize(Roles = "Administrador")]
+    [Authorize(Roles = nameof(Roles.Administrador))]
     public class CreditCardController(IMediator mediator, IMapper mapper) : Controller
     {
         [HttpGet]
@@ -75,8 +76,7 @@ namespace ArtemisBankingPro.WebApp.Controllers
                 var result = await mediator.Send(command);
 
                 TempData["SuccessMessage"] = "Tarjeta asignada correctamente.";
-                TempData["NewCardNumber"] = result.MaskedCardNumber;
-                TempData["NewCardCvc"] = result.Cvc;
+                TempData["NewCardLastFour"] = result.LastFourDigits;
                 TempData["NewCardExpiration"] = result.ExpirationDate;
 
                 return RedirectToAction(nameof(Index));

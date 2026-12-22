@@ -1,3 +1,4 @@
+using ArtemisBankingPro.Domain.Enums;
 using ArtemisBankingPro.Application.DTOs.HermesPay;
 using ArtemisBankingPro.Application.Features.Commerces.Queries;
 using ArtemisBankingPro.Application.Features.HermesPay.Commands;
@@ -17,7 +18,7 @@ namespace ArtemisBankingPro.WebApi.Controllers
     /// </summary>
     [ApiController]
     [Route("pay")]
-    [Authorize(Roles = "Administrador,Comercio")]
+    [Authorize(Roles = nameof(Roles.Administrador) + "," + nameof(Roles.Comercio))]
     [Consumes("application/json")]
     [Produces("application/json")]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -41,7 +42,7 @@ namespace ArtemisBankingPro.WebApi.Controllers
             var userRole = currentUserService.Role;
             int resolvedCommerceId;
 
-            if (userRole == "Comercio")
+            if (userRole == nameof(Roles.Comercio))
             {
                 var jwtCommerceId = currentUserService.CommerceId;
                 if (!jwtCommerceId.HasValue)
@@ -100,7 +101,7 @@ namespace ArtemisBankingPro.WebApi.Controllers
             var userRole = currentUserService.Role;
             int resolvedCommerceId;
 
-            if (userRole == "Comercio")
+            if (userRole == nameof(Roles.Comercio))
             {
                 var jwtCommerceId = currentUserService.CommerceId;
                 if (!jwtCommerceId.HasValue)

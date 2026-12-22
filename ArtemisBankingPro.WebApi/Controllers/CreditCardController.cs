@@ -1,3 +1,4 @@
+using ArtemisBankingPro.Domain.Enums;
 using ArtemisBankingPro.Application.Common;
 using ArtemisBankingPro.Application.DTOs.CreditCard;
 using ArtemisBankingPro.Application.Features.CreditCard.Commands;
@@ -16,7 +17,7 @@ namespace ArtemisBankingPro.WebApi.Controllers
     /// </summary>
     [ApiController]
     [Route("api/credit-card")]
-    [Authorize(Roles = "Administrador")]
+    [Authorize(Roles = nameof(Roles.Administrador))]
     [Consumes("application/json")]
     [Produces("application/json")]
     public class CreditCardController : ControllerBase
@@ -80,23 +81,7 @@ namespace ArtemisBankingPro.WebApi.Controllers
             var command = new AssignCreditCardCommand { ClientId = request.ClientId, CreditLimit = request.CreditLimit, AdminId = adminId };
             var result = await _mediator.Send(command);
 
-            // La API no debe retornar el CVC ni el número completo de la tarjeta.
-            var response = new CreditCardResponseDto
-            {
-                Id = result.Id,
-                MaskedCardNumber = result.MaskedCardNumber,
-                LastFourDigits = result.LastFourDigits,
-                ClientId = result.ClientId,
-                ClientFullName = result.ClientFullName,
-                CreditLimit = result.CreditLimit,
-                AvailableCredit = result.AvailableCredit,
-                CurrentDebt = result.CurrentDebt,
-                ExpirationDate = result.ExpirationDate,
-                Status = result.Status,
-                CreatedAt = result.CreatedAt,
-                EmailNotificationFailed = result.EmailNotificationFailed
-            };
-            return CreatedAtAction(nameof(GetById), new { id = response.Id }, response);
+            return CreatedAtAction(nameof(GetById), new { id = result.Id }, result);
         }
 
         /// <summary>

@@ -1,4 +1,5 @@
-﻿using ArtemisBankingPro.Application.DTOs.Admin;
+﻿using ArtemisBankingPro.Application.Common;
+using ArtemisBankingPro.Application.DTOs.Admin;
 using ArtemisBankingPro.Application.Interfaces.Repositories;
 using ArtemisBankingPro.Domain.Entities;
 using ArtemisBankingPro.Domain.Enums;
@@ -43,13 +44,15 @@ namespace ArtemisBankingPro.Application.Features.Admin.Queries
 
         public async Task<AdminHomeIndicatorsDto> Handle(GetAdminHomeDataQuery request, CancellationToken cancellationToken)
         {
-            var today = DateTime.UtcNow.Date;
+            // "Hoy" es el día en República Dominicana; las fechas se guardan en UTC.
+            var (todayStartUtc, todayEndUtc) = BankClock.TodayUtcRange();
+            bool IsToday(Transaction t) => t.CreatedAt >= todayStartUtc && t.CreatedAt < todayEndUtc;
 
             // Transacciones y pagos
             var transactions = await _transactionRepository.GetAllApprovedAsync();
 
             var totalTransactionsHistorical = transactions.Count;
-            var totalTransactionsToday = transactions.Count(t => t.CreatedAt.Date == today);
+            var totalTransactionsToday = transactions.Count(IsToday);
 
             // Pagos = abonos a tarjetas de crédito y préstamos, hechos por el cajero o por el cliente.
             // No cuentan depósitos, retiros, transferencias ni avances de efectivo.
@@ -59,7 +62,7 @@ namespace ArtemisBankingPro.Application.Features.Admin.Queries
                 PaymentDescriptionPrefixes.Any(p => t.Description.StartsWith(p, StringComparison.OrdinalIgnoreCase));
 
             var totalPaymentsHistorical = transactions.Count(IsPayment);
-            var totalPaymentsToday = transactions.Count(t => IsPayment(t) && t.CreatedAt.Date == today);
+            var totalPaymentsToday = transactions.Count(t => IsPayment(t) && IsToday(t));
 
             // Clientes
             var allUsers = await _userRepository.GetAllAsync();

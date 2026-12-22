@@ -1,4 +1,5 @@
-﻿using ArtemisBankingPro.Application.Features.Admin.Queries;
+﻿using ArtemisBankingPro.Domain.Enums;
+using ArtemisBankingPro.Application.Features.Admin.Queries;
 using ArtemisBankingPro.Application.Features.Users.Commands.CreateUser;
 using ArtemisBankingPro.Application.Features.Users.Commands.ToggleUserStatus;
 using ArtemisBankingPro.Application.Features.Users.Commands.UpdateUser;
@@ -11,7 +12,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace ArtemisBankingPro.WebApp.Controllers
 {
-    [Authorize(Roles = "Administrador")]
+    [Authorize(Roles = nameof(Roles.Administrador))]
     public class AdminController(IMediator mediator) : Controller
     {
         // GET: /Admin/Index -> Dashboard

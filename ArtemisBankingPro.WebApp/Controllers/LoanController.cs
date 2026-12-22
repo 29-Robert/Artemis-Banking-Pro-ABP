@@ -1,3 +1,4 @@
+using ArtemisBankingPro.Domain.Enums;
 using ArtemisBankingPro.Application.Exceptions;
 using ArtemisBankingPro.Application.Features.Loans.Commands;
 using ArtemisBankingPro.Application.Features.Loans.Queries;
@@ -9,7 +10,7 @@ using System.Security.Claims;
 
 namespace ArtemisBankingPro.WebApp.Controllers
 {
-    [Authorize(Roles = "Administrador")]
+    [Authorize(Roles = nameof(Roles.Administrador))]
     public class LoanController(IMediator mediator) : Controller
     {
         // GET: /Loan/Index?cedula=...&status=...&page=1

@@ -44,7 +44,7 @@ namespace ArtemisBankingPro.Application.Features.Users.Commands.Login
                 UserId = user.Id.ToString(),
                 UserName = user.Username,
                 Email = user.Email,
-                Role = user.Role?.Name ?? (user.RoleId == 1 ? "Administrador" : "Comercio"),
+                Role = user.Role?.Name ?? ((ArtemisBankingPro.Domain.Enums.Roles)user.RoleId).ToString(),
                 CommerceId = user.CommerceId,
                 Expiration = DateTime.UtcNow.AddHours(1)
             };

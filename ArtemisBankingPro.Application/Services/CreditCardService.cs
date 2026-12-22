@@ -89,7 +89,7 @@ namespace ArtemisBankingPro.Application.Services
 
         // ASIGNAR TARJETA
 
-        public async Task<CreditCardCreatedResponseDto> AssignCreditCardAsync(CreateCreditCardRequestDto request, int adminId)
+        public async Task<CreditCardResponseDto> AssignCreditCardAsync(CreateCreditCardRequestDto request, int adminId)
         {
             if (string.IsNullOrWhiteSpace(request.ClientId))
                 throw new ArgumentException("Debe seleccionar un cliente para continuar.");
@@ -101,6 +101,7 @@ namespace ArtemisBankingPro.Application.Services
             if (!client.IsActive) throw new InvalidOperationException("Solo se puede asignar tarjetas de crédito a clientes activos.");
             if (request.CreditLimit <= 0) throw new ArgumentException("El límite de crédito debe ser mayor que cero.");
 
+            // El CVC solo se guarda como hash: no se devuelve ni se muestra a nadie, tampoco al administrador.
             var cvc = RandomNumberGenerator.GetInt32(100, 1000).ToString();
             var cardNumber = await GenerateUniqueCreditCardNumberAsync();
             var createdAt = DateTime.UtcNow;
@@ -135,8 +136,7 @@ namespace ArtemisBankingPro.Application.Services
 
             _logger.LogInformation("Tarjeta de crédito ASIGNADA: Cliente ID: {ClientId}, Tarjeta: {CardNo}, Límite: RD$ {Limit:N2}, Admin: {AdminId}", clientId, cardNumber.MaskCardNumber(), request.CreditLimit, adminId);
 
-            var response = _mapper.Map<CreditCardCreatedResponseDto>(creditCard);
-            response.Cvc = cvc;
+            var response = _mapper.Map<CreditCardResponseDto>(creditCard);
 
             
             try

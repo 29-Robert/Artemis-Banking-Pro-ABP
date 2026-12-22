@@ -40,12 +40,12 @@ namespace ArtemisBankingPro.Tests.Api_Integration
         }
     }
 
-    public class LoanApiIntegrationTests : IClassFixture<WebApplicationFactory<Program>>
+    public class LoanApiIntegrationTests : IClassFixture<ApiFactory>
     {
         private readonly WebApplicationFactory<Program> _factory;
         private readonly Mock<ILoanService> _loanServiceMock = new Mock<ILoanService>();
 
-        public LoanApiIntegrationTests(WebApplicationFactory<Program> factory)
+        public LoanApiIntegrationTests(ApiFactory factory)
         {
             _factory = factory.WithWebHostBuilder(builder =>
             {

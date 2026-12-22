@@ -11,7 +11,7 @@ namespace ArtemisBankingPro.Application.Interfaces.Services
 
             Task<CreditCardResponseDto> GetCreditCardByIdAsync(int id);
 
-            Task<CreditCardCreatedResponseDto> AssignCreditCardAsync(CreateCreditCardRequestDto request, int adminId);
+            Task<CreditCardResponseDto> AssignCreditCardAsync(CreateCreditCardRequestDto request, int adminId);
 
             Task<CreditCardResponseDto> UpdateCreditLimitAsync(int cardId, decimal newLimit); 
 
