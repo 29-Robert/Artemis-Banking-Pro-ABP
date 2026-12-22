@@ -178,6 +178,77 @@ namespace ArtemisBankingPro.Tests
         }
 
         [Fact]
+        public async Task ProcessPayment_WhenCardDoesNotExist_ErrorDoesNotRevealFullNumber()
+        {
+            var db = GetInMemoryDbContext();
+            var commerce = new Commerce
+            {
+                BusinessName = "Tienda ABC", RNC = "101002028", Email = "contacto@abc.com", Phone = "8095551111",
+                Address = "SD", IsActive = true, PrincipalAccountNumber = "999888777"
+            };
+            db.Commerces.Add(commerce);
+            await db.SaveChangesAsync();
+
+            var service = new PaymentService(
+                new CommerceRepository(db), new CreditCardRepository(db), new CreditCardConsumptionRepository(db),
+                new UserRepository(db), new SavingsAccountRepository(db), new TransactionRepository(db),
+                Mock.Of<IEmailService>(),
+                Mock.Of<ArtemisBankingPro.Application.Interfaces.Repositories.IUnitOfWork>(),
+                Mock.Of<Microsoft.Extensions.Logging.ILogger<PaymentService>>(),
+                GetValidator());
+            var expiration = DateTime.UtcNow.AddYears(1);
+
+            var ex = await Assert.ThrowsAsync<ArtemisBankingPro.Application.Exceptions.BusinessException>(() => service.ProcessPaymentAsync(commerce.Id, new ProcessPaymentRequestDto
+            {
+                CardNumber = "9876543210981234", ExpirationMonth = expiration.ToString("MM"), ExpirationYear = expiration.ToString("yyyy"),
+                Cvc = "123", Amount = 100m, Description = "Prueba"
+            }, 1));
+
+            Assert.Equal("La tarjeta de crédito ****-****-****-1234 no existe.", ex.Message);
+        }
+
+        [Theory]
+        [InlineData(1, 0)]  // otro mes
+        [InlineData(0, 1)]  // otro año
+        public async Task ProcessPayment_WhenExpirationDoesNotMatch_IsRejectedAndDebtUnchanged(int monthOffset, int yearOffset)
+        {
+            var db = GetInMemoryDbContext();
+            var commerce = new Commerce
+            {
+                BusinessName = "Tienda ABC", RNC = "101002028", Email = "contacto@abc.com", Phone = "8095551111",
+                Address = "SD", IsActive = true, PrincipalAccountNumber = "999888777"
+            };
+            db.Commerces.Add(commerce);
+            var year = DateTime.UtcNow.Year + 2;
+            var card = new CreditCard
+            {
+                ClientId = 10, CardNumber = "1234567812345678", CreditLimit = 5000m, CurrentDebt = 0m,
+                ExpirationMonth = "05", ExpirationYear = year.ToString(), CvcHash = HashString("123"), Status = "Activa", AdminId = 1
+            };
+            db.CreditCards.Add(card);
+            await db.SaveChangesAsync();
+
+            var service = new PaymentService(
+                new CommerceRepository(db), new CreditCardRepository(db), new CreditCardConsumptionRepository(db),
+                new UserRepository(db), new SavingsAccountRepository(db), new TransactionRepository(db),
+                Mock.Of<IEmailService>(),
+                Mock.Of<ArtemisBankingPro.Application.Interfaces.Repositories.IUnitOfWork>(),
+                Mock.Of<Microsoft.Extensions.Logging.ILogger<PaymentService>>(),
+                GetValidator());
+
+            var result = await service.ProcessPaymentAsync(commerce.Id, new ProcessPaymentRequestDto
+            {
+                CardNumber = card.CardNumber, ExpirationMonth = (5 + monthOffset).ToString("00"), ExpirationYear = (year + yearOffset).ToString(),
+                Cvc = "123", Amount = 100m, Description = "Prueba"
+            }, 1);
+
+            Assert.Equal(TransactionStatus.Rechazada, result.Status);
+            Assert.Equal("La fecha de expiración no coincide con la de la tarjeta.", result.ErrorMessage);
+            Assert.Equal(0m, (await db.CreditCards.FindAsync(card.Id)).CurrentDebt);
+            Assert.Equal("RECHAZADA", db.CreditCardConsumptions.Single().Status);
+        }
+
+        [Fact]
         public async Task ProcessPayment_WhenRejected_LogsRejectionAndDoesNotAlterBalances()
         {
             // Arrange
@@ -279,7 +350,7 @@ namespace ArtemisBankingPro.Tests
 
             // Assert
             Assert.Equal(TransactionStatus.Rechazada, result.Status);
-            Assert.Equal("Fondos insuficientes (crédito no disponible).", result.ErrorMessage);
+            Assert.Equal("El monto de la transacción excede el crédito disponible de la tarjeta.", result.ErrorMessage);
 
             // Deuda remains identical
             var dbCard = await db.CreditCards.FindAsync(card.Id);
