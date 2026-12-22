@@ -63,10 +63,6 @@ namespace ArtemisBankingPro.Application.Mappings
                 .ForMember(d => d.ClientId,
                            o => o.MapFrom(s => s.ClientId.ToString()));
 
-            CreateMap<CreditCard, CreditCardCreatedResponseDto>()
-                .IncludeBase<CreditCard, CreditCardResponseDto>()
-                .ForMember(d => d.Cvc, o => o.Ignore());
-
             CreateMap<CreditCardConsumption, CreditCardConsumptionDto>()
                 .ForMember(d => d.Date, o => o.MapFrom(s => s.TransactionDate));
 

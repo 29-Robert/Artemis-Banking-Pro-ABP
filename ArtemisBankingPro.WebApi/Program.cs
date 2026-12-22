@@ -30,6 +30,14 @@ builder.Services.AddScoped<ICurrentUserService, ArtemisBankingPro.WebApi.Service
 
 // JWT Authentication
 var jwtSettings = builder.Configuration.GetSection("JwtSettings");
+var jwtKey = jwtSettings["Key"];
+// La clave no está en el repositorio: se configura con "dotnet user-secrets" o con la variable de entorno JwtSettings__Key.
+if (string.IsNullOrWhiteSpace(jwtKey) || Encoding.UTF8.GetByteCount(jwtKey) < 32)
+{
+    throw new InvalidOperationException(
+        "Falta la clave JWT (JwtSettings:Key, mínimo 32 caracteres). En desarrollo: " +
+        "dotnet user-secrets set \"JwtSettings:Key\" \"<clave>\" --project ArtemisBankingPro.WebApi");
+}
 
 builder.Services.AddAuthentication(options =>
 {
@@ -41,7 +49,7 @@ builder.Services.AddAuthentication(options =>
     options.TokenValidationParameters = new TokenValidationParameters
     {
         ValidateIssuerSigningKey = true,
-        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings["Key"]!)),
+        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
         ValidateIssuer = true,
         ValidIssuer = jwtSettings["Issuer"],
         ValidateAudience = true,
@@ -144,5 +152,21 @@ app.UseRequestLogContext();
 app.UseSerilogRequestLogging();
 app.UseAuthorization();
 app.MapControllers();
+
+// Solo en desarrollo y si está activado en appsettings.Development.json.
+if (app.Environment.IsDevelopment() && app.Configuration.GetValue<bool>("SeedTestCard"))
+{
+    using var scope = app.Services.CreateScope();
+    try
+    {
+        var dbContext = scope.ServiceProvider.GetRequiredService<ArtemisBankingPro.Persistence.Contexts.ApplicationDbContext>();
+        await ArtemisBankingPro.Persistence.Seeds.DevelopmentCardSeeder.SeedAsync(dbContext);
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogWarning(ex, "No se pudo crear la tarjeta de prueba. ¿Está la base de datos creada y migrada?");
+    }
+}
+
 app.Run();
 public partial class Program { }

@@ -6,11 +6,11 @@ using Xunit;
 
 namespace ArtemisBankingPro.Tests
 {
-    public class CreditCardApiIntegrationTests : IClassFixture<WebApplicationFactory<Program>>
+    public class CreditCardApiIntegrationTests : IClassFixture<ApiFactory>
     {
         private readonly HttpClient _client;
 
-        public CreditCardApiIntegrationTests(WebApplicationFactory<Program> factory)
+        public CreditCardApiIntegrationTests(ApiFactory factory)
         {
             _client = factory.CreateClient();
         }

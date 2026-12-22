@@ -16,7 +16,7 @@ namespace ArtemisBankingPro.Tests.Features.Creditcard.Handlers
         public async Task Handle_MapsCommandToDto_AndCallsServiceWithAdminId()
         {
             var service = new Mock<ICreditCardService>();
-            var expected = new CreditCardCreatedResponseDto { CreditLimit = 50000m, Cvc = "123" };
+            var expected = new CreditCardResponseDto { CreditLimit = 50000m };
 
             service.Setup(s => s.AssignCreditCardAsync(
                     It.Is<CreateCreditCardRequestDto>(dto => dto.ClientId == "20" && dto.CreditLimit == 50000m),

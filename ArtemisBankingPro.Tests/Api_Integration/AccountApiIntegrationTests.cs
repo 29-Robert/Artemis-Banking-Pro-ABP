@@ -10,11 +10,11 @@ namespace ArtemisBankingPro.Tests
     /// Contrato de seguridad y del Account Controller de la API según el enunciado.
     /// Ninguno de estos casos llega a la base de datos.
     /// </summary>
-    public class AccountApiIntegrationTests : IClassFixture<WebApplicationFactory<Program>>
+    public class AccountApiIntegrationTests : IClassFixture<ApiFactory>
     {
         private readonly HttpClient _client;
 
-        public AccountApiIntegrationTests(WebApplicationFactory<Program> factory)
+        public AccountApiIntegrationTests(ApiFactory factory)
         {
             _client = factory.CreateClient();
         }

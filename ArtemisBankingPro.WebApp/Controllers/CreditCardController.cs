@@ -76,8 +76,7 @@ namespace ArtemisBankingPro.WebApp.Controllers
                 var result = await mediator.Send(command);
 
                 TempData["SuccessMessage"] = "Tarjeta asignada correctamente.";
-                TempData["NewCardNumber"] = result.MaskedCardNumber;
-                TempData["NewCardCvc"] = result.Cvc;
+                TempData["NewCardLastFour"] = result.LastFourDigits;
                 TempData["NewCardExpiration"] = result.ExpirationDate;
 
                 return RedirectToAction(nameof(Index));
